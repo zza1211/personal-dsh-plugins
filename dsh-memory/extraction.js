@@ -14,7 +14,7 @@ export function extractSessionRange(observation, { from, to, projectId = null, m
     if (event.type === 'working-directory/change') cwd = event.data.cwd;
     if (event.seq < observation.inheritedEventCount) continue;
     if (event.type === 'turn/start') humanTurn = false;
-    if (event.type === 'user/message' && isHuman(event.data)) humanTurn = true;
+    if (event.type === 'user/message' && isHuman(event.data) && messageText(event.data).trim()) humanTurn = true;
     if (event.seq <= from) { if (event.type === 'turn/end') humanTurn = false; continue; }
     if (count >= maxEvents) break;
     let role = null, value = '';

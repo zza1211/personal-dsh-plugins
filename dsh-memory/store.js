@@ -136,7 +136,12 @@ export class MemoryStore {
       memoryCount: this.db.prepare("SELECT COUNT(*) AS n FROM memories WHERE project_id=? AND status='active'").get(row.id).n,
       autoSummarize: Boolean(row.auto_summarize), idleMinutes: row.idle_minutes };
   }
-  projects() { return { items: this.db.prepare('SELECT id FROM projects ORDER BY name,id').all().map(row => this.project(row)) }; }
+  projects({ projectId } = {}) {
+    const rows = projectId
+      ? this.db.prepare('SELECT id FROM projects WHERE id=? ORDER BY name,id').all(projectId)
+      : this.db.prepare('SELECT id FROM projects ORDER BY name,id').all();
+    return { items: rows.map(row => this.project(row)) };
+  }
   projectUpdate(input) {
     const current = this.project(input);
     const name = input.name === undefined ? current.name : text(input.name, 'name', 200);
@@ -243,12 +248,21 @@ export class MemoryStore {
       this._version(this._raw(row.id), 'Explicitly restored by user'); this._index(this._raw(row.id)); return this.get(input);
     });
   }
+  proposalDetails(row) {
+    const item = proposal(row);
+    if (!item) return null;
+    item.evidence = item.sourceIds.map(sourceId => {
+      const source = this.db.prepare('SELECT id,kind,project_id AS projectId,session_id AS sessionId,seq,path,excerpt,role,created_at AS createdAt FROM sources WHERE id=?').get(sourceId);
+      return source ? { sourceId: source.id, ...source, quote: source.excerpt.slice(0, 2000) } : { sourceId };
+    });
+    return item;
+  }
   get({ id: memoryId }) {
     const item = memory(this.db.prepare(`${memorySelect} WHERE m.id=?`).get(memoryId));
     assert(item, 'NOT_FOUND', 'Memory not found.');
     return { ...item,
       versions: this.db.prepare('SELECT revision,content,conditions,kind,status,locked,reason,created_at AS createdAt FROM versions WHERE memory_id=? ORDER BY revision DESC LIMIT 200').all(memoryId),
-      sources: this.db.prepare('SELECT s.id,s.kind,s.session_id AS sessionId,s.seq,s.path,s.excerpt,s.created_at AS createdAt FROM sources s JOIN memory_sources ms ON s.id=ms.source_id WHERE ms.memory_id=? ORDER BY s.created_at DESC LIMIT 100').all(memoryId),
+      sources: this.db.prepare('SELECT s.id,s.kind,s.project_id AS projectId,s.session_id AS sessionId,s.seq,s.path,s.excerpt,s.role,s.created_at AS createdAt FROM sources s JOIN memory_sources ms ON s.id=ms.source_id WHERE ms.memory_id=? ORDER BY s.created_at DESC LIMIT 100').all(memoryId),
       usages: this.db.prepare('SELECT session_id AS sessionId,turn,revision,created_at AS createdAt FROM usages WHERE memory_id=? ORDER BY created_at DESC LIMIT 100').all(memoryId),
       historyLimits: { versions: 200, sources: 100, usages: 100 } };
   }
@@ -275,7 +289,6 @@ export class MemoryStore {
       const source = this.db.prepare('SELECT * FROM sources WHERE id=?').get(sourceId);
       assert(source, 'INVALID_SOURCE', 'Unknown evidence source.');
       assert(scope.scope === 'global' || source.project_id === scope.projectId, 'SCOPE_VIOLATION', 'Evidence belongs to another project.');
-      if (this.db.prepare('SELECT 1 FROM source_ignores WHERE source_id=? LIMIT 1').get(sourceId)) return null;
     }
     const operation = enumValue(input.operation, ['ADD','UPDATE','NOOP','CONFLICT'], 'operation');
     const target = input.targetId ? this._raw(input.targetId) : null;
@@ -284,6 +297,7 @@ export class MemoryStore {
       assert(target.scope === scope.scope && target.project_id === scope.projectId, 'SCOPE_VIOLATION', 'Target memory belongs to another scope.');
       if (target.status === 'forgotten') return null;
     }
+    if (target && sourceIds.some(sourceId => this.db.prepare('SELECT 1 FROM source_ignores WHERE source_id=? AND memory_id=? LIMIT 1').get(sourceId, target.id))) return null;
     const content = safeContent(input.content || target?.content), conditions = safeContent(input.conditions ?? target?.conditions ?? '', 'conditions', 1000, true);
     if (this.db.prepare("SELECT id FROM memories WHERE scope=? AND project_id IS ? AND content_hash=? AND status='forgotten'").get(scope.scope, scope.projectId, contentHash(content, conditions))) return null;
     const expectedRevision = input.expectedRevision ?? target?.revision ?? null;
@@ -300,12 +314,14 @@ export class MemoryStore {
     return proposalId;
   }
   stageProposal({ proposal: item, sources = [] }) {
-    return this.tx(() => { this._putSources(sources); const proposalId = this._stage(item, null, true); return proposalId ? proposal(this.db.prepare('SELECT * FROM proposals WHERE id=?').get(proposalId)) : { status: 'rejected', reason: 'Forgotten source or content is blocked.' }; });
+    return this.tx(() => { this._putSources(sources); const proposalId = this._stage(item, null, true); return proposalId ? this.proposalDetails(this.db.prepare('SELECT * FROM proposals WHERE id=?').get(proposalId)) : { status: 'rejected', reason: 'Forgotten source or content is blocked.' }; });
   }
   _accept(proposalId) {
     const row = this.db.prepare('SELECT * FROM proposals WHERE id=?').get(proposalId);
     assert(row?.status === 'pending', 'INVALID_STATE', 'Proposal is not pending.');
-    const item = proposal(row), sourceIds = item.sourceIds;
+    const item = proposal(row);
+    assert(item.operation !== 'CONFLICT', 'CONFLICT_PROPOSAL', 'Conflict proposals require explicit resolution and cannot be accepted.');
+    const sourceIds = item.sourceIds;
     assert(!sourceIds.some(sourceId => this.db.prepare('SELECT 1 FROM source_ignores WHERE source_id=? LIMIT 1').get(sourceId)), 'FORGOTTEN', 'Proposal contains a forgotten source.');
     let memoryId;
     if (item.operation === 'ADD') memoryId = this._create(item, sourceIds, item.reason);
@@ -331,14 +347,14 @@ export class MemoryStore {
       assert(row.status === 'pending', 'INVALID_STATE', 'Proposal is not pending.');
       if (decision === 'accept') this._accept(proposalId);
       else this.db.prepare("UPDATE proposals SET status='rejected' WHERE id=?").run(proposalId);
-      return proposal(this.db.prepare('SELECT * FROM proposals WHERE id=?').get(proposalId));
+      return this.proposalDetails(this.db.prepare('SELECT * FROM proposals WHERE id=?').get(proposalId));
     });
   }
   proposals({ projectId, status = 'pending' } = {}) {
     const clauses = [], values = [];
     if (projectId) { clauses.push('project_id=?'); values.push(projectId); }
     if (status !== 'all') { clauses.push('status=?'); values.push(enumValue(status, ['pending','accepted','rejected','stale'], 'status')); }
-    return { items: this.db.prepare(`SELECT * FROM proposals${clauses.length ? ' WHERE ' + clauses.join(' AND ') : ''} ORDER BY created_at DESC LIMIT 500`).all(...values).map(proposal) };
+    return { items: this.db.prepare(`SELECT * FROM proposals${clauses.length ? ' WHERE ' + clauses.join(' AND ') : ''} ORDER BY created_at DESC LIMIT 500`).all(...values).map(row => this.proposalDetails(row)) };
   }
   queueJob(input) {
     const kind = enumValue(input.kind, ['summarize','initialize','reindex'], 'kind');
@@ -399,6 +415,15 @@ export class MemoryStore {
       return this.job({ id: jobId });
     });
   }
+  bindJobProject({ id: jobId, projectId }) {
+    const current = this.job({ id: jobId, internal: true });
+    assert(current.kind === 'summarize' && current.status === 'failed', 'INVALID_STATE', 'Only failed summary jobs can be repaired.');
+    assert(!current.projectId && projectId, 'INVALID_INPUT', 'This summary job already has a project or no project was supplied.');
+    const session = current.sessionId ? this.session({ id: current.sessionId }) : null;
+    assert(session?.projectId === projectId, 'PROJECT_SCOPE', 'The repaired job project does not match its session.');
+    this.db.prepare('UPDATE jobs SET project_id=?,updated_at=? WHERE id=?').run(projectId, this.now(), jobId);
+    return this.job({ id: jobId });
+  }
   retry({ id: jobId }) {
     return this.tx(() => {
       const current = this.job({ id: jobId, internal: true });
@@ -446,10 +471,18 @@ export class MemoryStore {
           if (this._stage(item, jobId, !auto)) count++;
         }
       }
-      if (cursor) this.db.prepare('UPDATE sessions SET cursor=?,due_at=CASE WHEN activity_seq>? THEN due_at ELSE NULL END WHERE id=?')
-        .run(cursor.to, cursor.to, cursor.sessionId);
+      const hasSourceBatch = groups.some(group => Array.isArray(group.sources) && group.sources.length > 0);
+      const hasOperations = groups.some(group => Array.isArray(group.operations) && group.operations.length > 0);
+      if (cursor && (hasOperations || !hasSourceBatch)) {
+        this.db.prepare('UPDATE sessions SET cursor=?,due_at=CASE WHEN activity_seq>? THEN due_at ELSE NULL END,blocked_seq=-1 WHERE id=?')
+          .run(cursor.to, cursor.to, cursor.sessionId);
+      } else if (cursor && hasSourceBatch) {
+        // Preserve the source range for an explicit retry; prevent idle automation from looping forever.
+        this.db.prepare('UPDATE sessions SET blocked_seq=MAX(blocked_seq,?),due_at=NULL WHERE id=?').run(cursor.to, cursor.sessionId);
+      }
       if (current.kind === 'initialize' && current.projectId) this.db.prepare('UPDATE projects SET initialized_at=?,updated_at=? WHERE id=?').run(this.now(), this.now(), current.projectId);
-      this.db.prepare("UPDATE jobs SET status='completed',phase='completed',proposal_count=?,progress=total,updated_at=?,error=NULL WHERE id=?").run(count, this.now(), jobId);
+      const phase = hasSourceBatch && !hasOperations ? 'completed; no durable memories' : 'completed';
+      this.db.prepare("UPDATE jobs SET status='completed',phase=?,proposal_count=?,progress=total,updated_at=?,error=NULL WHERE id=?").run(phase, count, this.now(), jobId);
       return this.job({ id: jobId });
     });
   }
@@ -467,7 +500,7 @@ export class MemoryStore {
           input.lastActivityAt, Number(input.running), input.dueAt ?? null);
     } else if (input.activitySeq >= existing.activitySeq) {
       this.db.prepare('UPDATE sessions SET project_id=?,cwd=?,title=?,activity_seq=?,last_activity_at=?,running=?,due_at=? WHERE id=?')
-        .run(input.projectId ?? null, input.cwd ?? existing.cwd, input.title ?? existing.title, input.activitySeq, input.lastActivityAt,
+        .run(input.projectId ?? existing.projectId ?? null, input.cwd ?? existing.cwd, input.title ?? existing.title, input.activitySeq, input.lastActivityAt,
           Number(input.running), input.activitySeq > existing.cursor ? input.dueAt ?? null : null, input.id);
     }
     return this.session(input);
@@ -561,4 +594,4 @@ export class MemoryStore {
   }
 }
 
-export const STORE_METHODS = Object.freeze(['info','ensureProject','project','projects','projectUpdate','createMemory','updateMemory','forget','restore','get','list','candidates','ignoredSources','stageProposal','resolve','proposals','queueJob','job','jobs','nextJob','startJob','deferJob','resetIndex','progress','finishJob','cancel','retry','recover','commitBatch','session','trackSession','setRunning','sessions','dueSessions','planDelivery','recordDelivery','pendingDeliveries','embeddingWork','putEmbedding','recall']);
+export const STORE_METHODS = Object.freeze(['info','ensureProject','project','projects','projectUpdate','createMemory','updateMemory','forget','restore','get','list','candidates','ignoredSources','stageProposal','resolve','proposals','queueJob','job','jobs','nextJob','startJob','deferJob','resetIndex','progress','finishJob','cancel','bindJobProject','retry','recover','commitBatch','session','trackSession','setRunning','sessions','dueSessions','planDelivery','recordDelivery','pendingDeliveries','embeddingWork','putEmbedding','recall']);

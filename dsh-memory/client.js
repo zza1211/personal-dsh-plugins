@@ -161,6 +161,9 @@ var en = {
   "detail.reload": "Reload details",
   "detail.reloadTitle": "Reload and discard edits?",
   "detail.evidence": "Sources and evidence ({count})",
+  "detail.evidenceSources": "Evidence sources ({count})",
+  "detail.evidenceMissing": "No verifiable evidence is available.",
+  "detail.evidenceQuoteMissing": "The original quote is unavailable.",
   "detail.noEvidence": "No source records are available.",
   "detail.versions": "Version history ({count})",
   "detail.noVersions": "No version history is available.",
@@ -170,6 +173,16 @@ var en = {
   "detail.reason": "Reason",
   "source.session": "Session",
   "source.file": "File",
+  "source.project": "Evidence project",
+  "source.projectUnknown": "Unknown project",
+  "source.path": "Path",
+  "source.pathUnknown": "Not available",
+  "source.sessionUnknown": "Not linked",
+  "source.roleUnknown": "Unknown role",
+  "source.role.user": "User",
+  "source.role.assistant": "Assistant",
+  "source.role.file": "File",
+  "source.role.manual": "Manual",
   "source.manual": "Manual entry",
   "source.openSession": "Open source session",
   "source.sessionUnavailable": "Session navigation is unavailable in this Client.",
@@ -199,6 +212,9 @@ var en = {
   "review.target": "Target memory",
   "review.expectedRevision": "Expected revision {revision}",
   "review.sourceIds": "Source references",
+  "review.evidence": "Evidence ({count})",
+  "review.evidenceMissing": "No verifiable evidence was returned.",
+  "review.evidenceQuoteMissing": "The original quote is unavailable; do not approve blindly.",
   "review.conflict": "Conflict: compare the current memory and this suggestion before deciding.",
   "review.locked": "The target is locked. Open the memory and explicitly unlock it before accepting a generated change.",
   "review.stale": "This suggestion no longer matches the current target revision. It cannot be applied as shown; you may reject it.",
@@ -458,6 +474,9 @@ var zh = {
   "detail.reload": "\u91CD\u65B0\u52A0\u8F7D\u8BE6\u60C5",
   "detail.reloadTitle": "\u91CD\u65B0\u52A0\u8F7D\u5E76\u4E22\u5F03\u7F16\u8F91\uFF1F",
   "detail.evidence": "\u6765\u6E90\u4E0E\u8BC1\u636E\uFF08{count}\uFF09",
+  "detail.evidenceSources": "\u8BC1\u636E\u6765\u6E90\uFF08{count}\uFF09",
+  "detail.evidenceMissing": "\u6682\u65E0\u53EF\u9A8C\u8BC1\u7684\u8BC1\u636E\u3002",
+  "detail.evidenceQuoteMissing": "\u539F\u6587\u5F15\u7528\u4E0D\u53EF\u7528\u3002",
   "detail.noEvidence": "\u6682\u65E0\u6765\u6E90\u8BB0\u5F55\u3002",
   "detail.versions": "\u7248\u672C\u5386\u53F2\uFF08{count}\uFF09",
   "detail.noVersions": "\u6682\u65E0\u7248\u672C\u5386\u53F2\u3002",
@@ -467,6 +486,16 @@ var zh = {
   "detail.reason": "\u539F\u56E0",
   "source.session": "\u4F1A\u8BDD",
   "source.file": "\u6587\u4EF6",
+  "source.project": "\u8BC1\u636E\u6240\u5C5E\u9879\u76EE",
+  "source.projectUnknown": "\u672A\u77E5\u9879\u76EE",
+  "source.path": "\u8DEF\u5F84",
+  "source.pathUnknown": "\u4E0D\u53EF\u7528",
+  "source.sessionUnknown": "\u672A\u5173\u8054\u4F1A\u8BDD",
+  "source.roleUnknown": "\u672A\u77E5\u89D2\u8272",
+  "source.role.user": "\u7528\u6237",
+  "source.role.assistant": "\u52A9\u624B",
+  "source.role.file": "\u6587\u4EF6",
+  "source.role.manual": "\u624B\u52A8",
   "source.manual": "\u624B\u52A8\u5F55\u5165",
   "source.openSession": "\u6253\u5F00\u6765\u6E90\u4F1A\u8BDD",
   "source.sessionUnavailable": "\u5F53\u524D\u5BA2\u6237\u7AEF\u65E0\u6CD5\u8DF3\u8F6C\u5230\u4F1A\u8BDD\u3002",
@@ -496,6 +525,9 @@ var zh = {
   "review.target": "\u76EE\u6807\u8BB0\u5FC6",
   "review.expectedRevision": "\u9884\u671F\u7248\u672C {revision}",
   "review.sourceIds": "\u6765\u6E90\u5F15\u7528",
+  "review.evidence": "\u8BC1\u636E\uFF08{count}\uFF09",
+  "review.evidenceMissing": "\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u53EF\u9A8C\u8BC1\u7684\u8BC1\u636E\u3002",
+  "review.evidenceQuoteMissing": "\u539F\u6587\u5F15\u7528\u4E0D\u53EF\u7528\uFF0C\u8BF7\u52FF\u76F2\u76EE\u63A5\u53D7\u3002",
   "review.conflict": "\u5B58\u5728\u51B2\u7A81\uFF1A\u8BF7\u5148\u5BF9\u6BD4\u5F53\u524D\u8BB0\u5FC6\u548C\u5EFA\u8BAE\uFF0C\u518D\u51B3\u5B9A\u662F\u5426\u63A5\u53D7\u3002",
   "review.locked": "\u76EE\u6807\u8BB0\u5FC6\u5DF2\u9501\u5B9A\u3002\u63A5\u53D7\u751F\u6210\u7684\u66F4\u6539\u524D\uFF0C\u9700\u8FDB\u5165\u8BB0\u5FC6\u8BE6\u60C5\u5E76\u663E\u5F0F\u89E3\u9501\u3002",
   "review.stale": "\u5EFA\u8BAE\u4E0E\u76EE\u6807\u8BB0\u5FC6\u7684\u5F53\u524D\u7248\u672C\u5DF2\u4E0D\u4E00\u81F4\uFF0C\u4E0D\u80FD\u6309\u6B64\u5185\u5BB9\u76F4\u63A5\u5E94\u7528\uFF1B\u4F60\u53EF\u4EE5\u62D2\u7EDD\u5B83\u3002",
@@ -650,6 +682,35 @@ var activeJobs = (value) => (value?.items || []).some(activeJob);
 var routeKey = (route) => route ? JSON.stringify([route.provider, route.model ?? route.id]) : "";
 var positiveInteger = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0;
 var validIdle = (value) => positiveInteger(value) && Number(value) <= 10080;
+function proposalEvidence(proposal) {
+  const raw = Array.isArray(proposal?.evidence) ? proposal.evidence : Array.isArray(proposal?.sourceDetails) ? proposal.sourceDetails : Array.isArray(proposal?.sources) ? proposal.sources : null;
+  const values = raw?.length ? raw : Array.isArray(proposal?.sourceIds) ? proposal.sourceIds : [];
+  return values.map((entry, index) => {
+    if (typeof entry === "string") return { id: entry, key: `${entry}:${index}` };
+    const source = entry?.source && typeof entry.source === "object" ? entry.source : entry;
+    return {
+      id: entry?.sourceId ?? source?.id ?? null,
+      quote: entry?.quote ?? entry?.excerpt ?? source?.excerpt ?? null,
+      role: entry?.role ?? source?.role ?? null,
+      projectId: entry?.projectId ?? source?.projectId ?? null,
+      sessionId: entry?.sessionId ?? source?.sessionId ?? null,
+      path: entry?.path ?? source?.path ?? null,
+      seq: entry?.seq ?? source?.seq ?? null,
+      key: `${entry?.sourceId ?? source?.id ?? "evidence"}:${index}`
+    };
+  });
+}
+function sourceRoleLabel(t, role) {
+  if (!role) return t("source.roleUnknown");
+  const key = `source.role.${role}`;
+  const translated = t(key);
+  return translated === key ? role : translated;
+}
+function EvidenceList({ entries, review = false }) {
+  const { t } = useUI();
+  const values = Array.isArray(entries) ? entries : [];
+  return /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-stack dm-gap-sm" }, /* @__PURE__ */ import_react.default.createElement("h3", null, t(review ? "review.evidence" : "detail.evidenceSources", { count: values.length })), values.length ? /* @__PURE__ */ import_react.default.createElement("ul", null, values.map((entry, index) => /* @__PURE__ */ import_react.default.createElement("li", { key: entry.key || `${entry.id || "evidence"}:${index}`, className: "dm-stack dm-gap-sm" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-badges" }, /* @__PURE__ */ import_react.default.createElement(Badge, null, sourceRoleLabel(t, entry.role)), entry.id && /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-code dm-small" }, entry.id)), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.project"), ": "), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-code" }, entry.projectId || t("source.projectUnknown"))), entry.sessionId ? /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.session"), ": "), /* @__PURE__ */ import_react.default.createElement(SessionLink, { sessionId: entry.sessionId })) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.session"), ": "), t("source.sessionUnknown")), entry.path ? /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-code dm-small" }, entry.path) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.path"), ": "), t("source.pathUnknown")), entry.seq != null && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted dm-small" }, t("source.sequence", { seq: entry.seq })), entry.quote ? /* @__PURE__ */ import_react.default.createElement("blockquote", { className: "dm-prewrap dm-evidence-quote" }, entry.quote) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning dm-small" }, t(review ? "review.evidenceQuoteMissing" : "detail.evidenceQuoteMissing"))))) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning dm-small" }, t(review ? "review.evidenceMissing" : "detail.evidenceMissing")));
+}
 function clientError(code, message = "") {
   return Object.assign(new Error(message), { code });
 }
@@ -1247,7 +1308,7 @@ function MemoryHistory({ memory }) {
   const sources = memory.sources || [];
   const versions = memory.versions || [];
   const usages = memory.usages || [];
-  return /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-stack dm-section" }, /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-history", open: true }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("detail.evidence", { count: sources.length })), sources.length ? /* @__PURE__ */ import_react.default.createElement("ul", null, sources.map((source) => /* @__PURE__ */ import_react.default.createElement("li", { key: source.id }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-badges" }, /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`source.${source.kind}`)), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, date(source.createdAt))), source.path && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-code" }, source.path), source.sessionId && /* @__PURE__ */ import_react.default.createElement(SessionLink, { sessionId: source.sessionId }), source.seq != null && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted dm-small" }, t("source.sequence", { seq: source.seq })), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, source.excerpt)))) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.noEvidence"))), /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-history" }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("detail.versions", { count: versions.length })), versions.length ? /* @__PURE__ */ import_react.default.createElement("ul", null, versions.map((version, index) => /* @__PURE__ */ import_react.default.createElement("li", { key: `${version.revision}:${index}` }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-badges" }, /* @__PURE__ */ import_react.default.createElement("strong", null, t("memory.revision", { revision: version.revision })), /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`status.${version.status}`)), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, date(version.createdAt))), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, version.content), version.conditions && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("memory.conditions"), ": "), version.conditions), version.reason && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap dm-muted" }, t("detail.reason"), ": ", version.reason)))) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.noVersions"))), /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-history" }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("detail.usages", { count: usages.length })), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.usageHelp")), usages.length ? /* @__PURE__ */ import_react.default.createElement("ul", null, usages.map((usage, index) => /* @__PURE__ */ import_react.default.createElement("li", { key: `${usage.sessionId}:${usage.turn}:${index}` }, /* @__PURE__ */ import_react.default.createElement("p", null, t("source.turn", usage), " ", /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, "\xB7 ", date(usage.createdAt))), /* @__PURE__ */ import_react.default.createElement(SessionLink, { sessionId: usage.sessionId })))) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.noUsages"))));
+  return /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-stack dm-section" }, /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-history", open: true }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("detail.evidence", { count: sources.length })), sources.length ? /* @__PURE__ */ import_react.default.createElement("ul", null, sources.map((source) => /* @__PURE__ */ import_react.default.createElement("li", { key: source.id }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-badges" }, /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`source.${source.kind}`)), /* @__PURE__ */ import_react.default.createElement(Badge, null, sourceRoleLabel(t, source.role)), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, date(source.createdAt))), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.project"), ": "), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-code" }, source.projectId || t("source.projectUnknown"))), source.path ? /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-code" }, source.path) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.path"), ": "), t("source.pathUnknown")), source.sessionId ? /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.session"), ": "), /* @__PURE__ */ import_react.default.createElement(SessionLink, { sessionId: source.sessionId })) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("source.session"), ": "), t("source.sessionUnknown")), source.seq != null && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted dm-small" }, t("source.sequence", { seq: source.seq })), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, source.excerpt)))) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.noEvidence"))), /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-history" }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("detail.versions", { count: versions.length })), versions.length ? /* @__PURE__ */ import_react.default.createElement("ul", null, versions.map((version, index) => /* @__PURE__ */ import_react.default.createElement("li", { key: `${version.revision}:${index}` }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-badges" }, /* @__PURE__ */ import_react.default.createElement("strong", null, t("memory.revision", { revision: version.revision })), /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`status.${version.status}`)), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, date(version.createdAt))), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, version.content), version.conditions && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("memory.conditions"), ": "), version.conditions), version.reason && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap dm-muted" }, t("detail.reason"), ": ", version.reason)))) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.noVersions"))), /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-history" }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("detail.usages", { count: usages.length })), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.usageHelp")), usages.length ? /* @__PURE__ */ import_react.default.createElement("ul", null, usages.map((usage, index) => /* @__PURE__ */ import_react.default.createElement("li", { key: `${usage.sessionId}:${usage.turn}:${index}` }, /* @__PURE__ */ import_react.default.createElement("p", null, t("source.turn", usage), " ", /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, "\xB7 ", date(usage.createdAt))), /* @__PURE__ */ import_react.default.createElement(SessionLink, { sessionId: usage.sessionId })))) : /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("detail.noUsages"))));
 }
 function Proposals({ scope = "all", projectId, jobId, onClearJob, embedded = false }) {
   const { t, revision } = useUI();
@@ -1269,17 +1330,22 @@ function ProposalCard({ proposal: incoming, refresh }) {
   const current = target.data;
   const stale = current && proposal.expectedRevision != null && current.revision !== proposal.expectedRevision;
   const pending = proposal.status === "pending";
+  const conflict = proposal.operation === "CONFLICT";
   const inactive = current && ["forgotten", "superseded"].includes(current.status);
-  const acceptBlocked = Boolean(proposal.targetId && (target.loading || target.error || !current || current.locked || stale || inactive));
-  const resolve = () => op.run((signal) => rpc("resolve", { id: proposal.id, decision }, signal), {
-    success: decision === "accept" ? "review.accepted" : "review.rejected",
-    done: (value) => {
-      setResolved(value);
-      setDecision(null);
-      changed(decision === "accept" ? "review.accepted" : "review.rejected");
-    }
-  });
-  return /* @__PURE__ */ import_react.default.createElement("article", { className: "dm-card dm-stack dm-gap-sm" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-card-head" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-badges" }, /* @__PURE__ */ import_react.default.createElement(Badge, { tone: proposal.operation === "CONFLICT" ? "warn" : void 0 }, t(`review.operation.${proposal.operation}`)), /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`review.status.${proposal.status}`)), /* @__PURE__ */ import_react.default.createElement(Badge, null, /* @__PURE__ */ import_react.default.createElement(ScopeName, { scope: proposal.scope, projectId: proposal.projectId })), /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`kind.${proposal.kind}`))), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted dm-small" }, date(proposal.createdAt))), proposal.operation === "CONFLICT" && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("review.conflict")), proposal.operation === "NOOP" && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("review.noop")), /* @__PURE__ */ import_react.default.createElement("h3", null, t("review.proposed")), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, proposal.content), proposal.conditions && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("memory.conditions"), ": "), proposal.conditions), proposal.reason && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap dm-muted" }, t("detail.reason"), ": ", proposal.reason), proposal.targetId && /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-actions" }, /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-text-button", "aria-expanded": compare || decision === "accept", onClick: () => setCompare((value) => !value) }, t("review.compare")), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-text-button", onClick: () => openMemory(proposal.targetId) }, t("review.target")), proposal.expectedRevision != null && /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted dm-small" }, t("review.expectedRevision", { revision: proposal.expectedRevision }))), (compare || decision === "accept") && proposal.targetId && /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-comparison" }, /* @__PURE__ */ import_react.default.createElement("h3", null, t("review.current")), /* @__PURE__ */ import_react.default.createElement(ResourceFeedback, { resource: target, onRetry: () => setRetry((value) => value + 1) }), current && /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement(MemoryBadges, { memory: current }), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, current.content), current.conditions && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, t("memory.conditions"), ": ", current.conditions), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted dm-small" }, t("memory.revision", { revision: current.revision }))), current?.locked && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("review.locked")), stale && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("review.stale")), inactive && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("detail.readOnly"))), proposal.sourceIds?.length > 0 && /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("review.sourceIds")), /* @__PURE__ */ import_react.default.createElement("ul", null, proposal.sourceIds.map((id) => /* @__PURE__ */ import_react.default.createElement("li", { key: id, className: "dm-code" }, id)))), pending && !decision && /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-actions" }, /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-button dm-primary", disabled: op.busy, onClick: () => setDecision("accept") }, t("review.accept")), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-button", disabled: op.busy, onClick: () => setDecision("reject") }, t("review.reject"))), pending && decision && /* @__PURE__ */ import_react.default.createElement(
+  const acceptBlocked = conflict || Boolean(proposal.targetId && (target.loading || target.error || !current || current.locked || stale || inactive));
+  const evidence = proposalEvidence(proposal);
+  const resolve = () => {
+    if (decision === "accept" && conflict) return;
+    return op.run((signal) => rpc("resolve", { id: proposal.id, decision }, signal), {
+      success: decision === "accept" ? "review.accepted" : "review.rejected",
+      done: (value) => {
+        setResolved(value);
+        setDecision(null);
+        changed(decision === "accept" ? "review.accepted" : "review.rejected");
+      }
+    });
+  };
+  return /* @__PURE__ */ import_react.default.createElement("article", { className: "dm-card dm-stack dm-gap-sm" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-card-head" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-badges" }, /* @__PURE__ */ import_react.default.createElement(Badge, { tone: proposal.operation === "CONFLICT" ? "warn" : void 0 }, t(`review.operation.${proposal.operation}`)), /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`review.status.${proposal.status}`)), /* @__PURE__ */ import_react.default.createElement(Badge, null, /* @__PURE__ */ import_react.default.createElement(ScopeName, { scope: proposal.scope, projectId: proposal.projectId })), /* @__PURE__ */ import_react.default.createElement(Badge, null, t(`kind.${proposal.kind}`))), /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted dm-small" }, date(proposal.createdAt))), proposal.operation === "CONFLICT" && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("review.conflict")), proposal.operation === "NOOP" && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("review.noop")), /* @__PURE__ */ import_react.default.createElement("h3", null, t("review.proposed")), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, proposal.content), proposal.conditions && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted" }, t("memory.conditions"), ": "), proposal.conditions), proposal.reason && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap dm-muted" }, t("detail.reason"), ": ", proposal.reason), /* @__PURE__ */ import_react.default.createElement(EvidenceList, { entries: evidence, review: true }), proposal.targetId && /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-actions" }, /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-text-button", "aria-expanded": compare || decision === "accept", onClick: () => setCompare((value) => !value) }, t("review.compare")), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-text-button", onClick: () => openMemory(proposal.targetId) }, t("review.target")), proposal.expectedRevision != null && /* @__PURE__ */ import_react.default.createElement("span", { className: "dm-muted dm-small" }, t("review.expectedRevision", { revision: proposal.expectedRevision }))), (compare || decision === "accept") && proposal.targetId && /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-comparison" }, /* @__PURE__ */ import_react.default.createElement("h3", null, t("review.current")), /* @__PURE__ */ import_react.default.createElement(ResourceFeedback, { resource: target, onRetry: () => setRetry((value) => value + 1) }), current && /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement(MemoryBadges, { memory: current }), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, current.content), current.conditions && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-prewrap" }, t("memory.conditions"), ": ", current.conditions), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted dm-small" }, t("memory.revision", { revision: current.revision }))), current?.locked && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("review.locked")), stale && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("review.stale")), inactive && /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("detail.readOnly"))), proposal.sourceIds?.length > 0 && /* @__PURE__ */ import_react.default.createElement("details", { className: "dm-small" }, /* @__PURE__ */ import_react.default.createElement("summary", null, t("review.sourceIds")), /* @__PURE__ */ import_react.default.createElement("ul", null, proposal.sourceIds.map((id) => /* @__PURE__ */ import_react.default.createElement("li", { key: id, className: "dm-code" }, id)))), pending && !decision && /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-actions" }, /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-button dm-primary", disabled: op.busy || conflict, onClick: () => setDecision("accept") }, t("review.accept")), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-button", disabled: op.busy, onClick: () => setDecision("reject") }, t("review.reject"))), pending && decision && /* @__PURE__ */ import_react.default.createElement(
     ConfirmSection,
     {
       title: `review.${decision}Title`,

@@ -21,8 +21,10 @@ export const MemoryProjection = {
     if (event.type === 'turn/start') return { ...state, turn: event.data.turn, step: 0, humanTurn: false };
     if (event.type === 'step/start') return { ...state, turn: event.data.turn, step: event.data.step };
     if (event.type === 'user/message' && isHuman(event.data)) {
+      const query = redact(messageText(event.data)).trim();
+      if (!query) return state;
       return { ...state, humanTurn: true, activitySeq: event.seq, lastActivityAt: event.time, lastHumanSeq: event.seq,
-        query: redact(messageText(event.data)).slice(-6000) };
+        query: query.slice(-6000) };
     }
     if (event.type === 'assistant/message' && state.humanTurn && !event.data.interrupted && messageText(event.data.message).trim()) {
       return { ...state, activitySeq: event.seq, lastActivityAt: event.time };

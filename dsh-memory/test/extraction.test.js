@@ -22,6 +22,18 @@ test('cursor follows real source events, not synthetic closers or tool noise', (
   assert.equal(result.partial, true);
   assert.equal(result.sources.length, 2);
 });
+test('empty human messages do not authorize assistant evidence', () => {
+  const events = [
+    { seq: 0, time: 100, type: 'turn/start', data: { turn: 1 } },
+    user(1, '   '),
+    assistant(2, 'Assistant-only claim.'),
+    { seq: 3, time: 103, type: 'turn/end', data: { turn: 1 } },
+  ];
+  const result = extractSessionRange(obs(events), { from: -1, to: 3, projectId: 'project-a' });
+  assert.deepEqual(result.sources, []);
+  assert.equal(result.to, -1);
+});
+
 test('oversized batches are lossless: no source means no cursor movement', () => {
   const events = [{ seq: 0, time: 100, type: 'tool/result', data: {} }, { seq: 1, time: 101, type: 'turn/end', data: {} }];
   const result = extractSessionRange(obs(events), { from: -1, to: 1 });

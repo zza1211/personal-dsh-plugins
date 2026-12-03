@@ -12,6 +12,58 @@ const routeKey = route => route ? JSON.stringify([route.provider, route.model ??
 const positiveInteger = value => Number.isSafeInteger(Number(value)) && Number(value) > 0;
 const validIdle = value => positiveInteger(value) && Number(value) <= 10080;
 
+// Proposal payloads from older Hosts only contain sourceIds. Newer Hosts may
+// expose evidence/sourceDetails with quote and provenance fields. Normalize both
+// shapes without inventing missing evidence: the UI explicitly marks gaps.
+function proposalEvidence(proposal) {
+  const raw = Array.isArray(proposal?.evidence) ? proposal.evidence
+    : Array.isArray(proposal?.sourceDetails) ? proposal.sourceDetails
+      : Array.isArray(proposal?.sources) ? proposal.sources : null;
+  const values = raw?.length ? raw : (Array.isArray(proposal?.sourceIds) ? proposal.sourceIds : []);
+  return values.map((entry, index) => {
+    if (typeof entry === 'string') return { id: entry, key: `${entry}:${index}` };
+    const source = entry?.source && typeof entry.source === 'object' ? entry.source : entry;
+    return {
+      id: entry?.sourceId ?? source?.id ?? null,
+      quote: entry?.quote ?? entry?.excerpt ?? source?.excerpt ?? null,
+      role: entry?.role ?? source?.role ?? null,
+      projectId: entry?.projectId ?? source?.projectId ?? null,
+      sessionId: entry?.sessionId ?? source?.sessionId ?? null,
+      path: entry?.path ?? source?.path ?? null,
+      seq: entry?.seq ?? source?.seq ?? null,
+      key: `${entry?.sourceId ?? source?.id ?? 'evidence'}:${index}`,
+    };
+  });
+}
+
+function sourceRoleLabel(t, role) {
+  if (!role) return t('source.roleUnknown');
+  const key = `source.role.${role}`;
+  const translated = t(key);
+  return translated === key ? role : translated;
+}
+
+function EvidenceList({ entries, review = false }) {
+  const { t } = useUI();
+  const values = Array.isArray(entries) ? entries : [];
+  return <div className="dm-stack dm-gap-sm">
+    <h3>{t(review ? 'review.evidence' : 'detail.evidenceSources', { count: values.length })}</h3>
+    {values.length ? <ul>{values.map((entry, index) => <li key={entry.key || `${entry.id || 'evidence'}:${index}`} className="dm-stack dm-gap-sm">
+      <div className="dm-badges">
+        <Badge>{sourceRoleLabel(t, entry.role)}</Badge>
+        {entry.id && <span className="dm-code dm-small">{entry.id}</span>}
+      </div>
+      <p className="dm-small"><span className="dm-muted">{t('source.project')}: </span><span className="dm-code">{entry.projectId || t('source.projectUnknown')}</span></p>
+      {entry.sessionId ? <p className="dm-small"><span className="dm-muted">{t('source.session')}: </span><SessionLink sessionId={entry.sessionId} /></p>
+        : <p className="dm-small"><span className="dm-muted">{t('source.session')}: </span>{t('source.sessionUnknown')}</p>}
+      {entry.path ? <p className="dm-code dm-small">{entry.path}</p> : <p className="dm-small"><span className="dm-muted">{t('source.path')}: </span>{t('source.pathUnknown')}</p>}
+      {entry.seq != null && <p className="dm-muted dm-small">{t('source.sequence', { seq: entry.seq })}</p>}
+      {entry.quote ? <blockquote className="dm-prewrap dm-evidence-quote">{entry.quote}</blockquote>
+        : <p className="dm-warning dm-small">{t(review ? 'review.evidenceQuoteMissing' : 'detail.evidenceQuoteMissing')}</p>}
+    </li>)}</ul> : <p className="dm-warning dm-small">{t(review ? 'review.evidenceMissing' : 'detail.evidenceMissing')}</p>}
+  </div>;
+}
+
 function clientError(code, message = '') {
   return Object.assign(new Error(message), { code });
 }
@@ -647,9 +699,11 @@ function MemoryHistory({ memory }) {
   return <div className="dm-stack dm-section">
     <details className="dm-history" open><summary>{t('detail.evidence', { count: sources.length })}</summary>
       {sources.length ? <ul>{sources.map(source => <li key={source.id}>
-        <div className="dm-badges"><Badge>{t(`source.${source.kind}`)}</Badge><span className="dm-muted">{date(source.createdAt)}</span></div>
-        {source.path && <p className="dm-code">{source.path}</p>}
-        {source.sessionId && <SessionLink sessionId={source.sessionId} />}
+        <div className="dm-badges"><Badge>{t(`source.${source.kind}`)}</Badge><Badge>{sourceRoleLabel(t, source.role)}</Badge><span className="dm-muted">{date(source.createdAt)}</span></div>
+        <p className="dm-small"><span className="dm-muted">{t('source.project')}: </span><span className="dm-code">{source.projectId || t('source.projectUnknown')}</span></p>
+        {source.path ? <p className="dm-code">{source.path}</p> : <p className="dm-small"><span className="dm-muted">{t('source.path')}: </span>{t('source.pathUnknown')}</p>}
+        {source.sessionId ? <p className="dm-small"><span className="dm-muted">{t('source.session')}: </span><SessionLink sessionId={source.sessionId} /></p>
+          : <p className="dm-small"><span className="dm-muted">{t('source.session')}: </span>{t('source.sessionUnknown')}</p>}
         {source.seq != null && <p className="dm-muted dm-small">{t('source.sequence', { seq: source.seq })}</p>}
         <p className="dm-prewrap">{source.excerpt}</p>
       </li>)}</ul> : <p className="dm-muted">{t('detail.noEvidence')}</p>}
@@ -706,12 +760,17 @@ function ProposalCard({ proposal: incoming, refresh }) {
   const current = target.data;
   const stale = current && proposal.expectedRevision != null && current.revision !== proposal.expectedRevision;
   const pending = proposal.status === 'pending';
+  const conflict = proposal.operation === 'CONFLICT';
   const inactive = current && ['forgotten', 'superseded'].includes(current.status);
-  const acceptBlocked = Boolean(proposal.targetId && (target.loading || target.error || !current || current.locked || stale || inactive));
-  const resolve = () => op.run(signal => rpc('resolve', { id: proposal.id, decision }, signal), {
+  const acceptBlocked = conflict || Boolean(proposal.targetId && (target.loading || target.error || !current || current.locked || stale || inactive));
+  const evidence = proposalEvidence(proposal);
+  const resolve = () => {
+    if (decision === 'accept' && conflict) return;
+    return op.run(signal => rpc('resolve', { id: proposal.id, decision }, signal), {
     success: decision === 'accept' ? 'review.accepted' : 'review.rejected',
     done: value => { setResolved(value); setDecision(null); changed(decision === 'accept' ? 'review.accepted' : 'review.rejected'); },
   });
+  };
   return <article className="dm-card dm-stack dm-gap-sm">
     <div className="dm-card-head"><div className="dm-badges">
       <Badge tone={proposal.operation === 'CONFLICT' ? 'warn' : undefined}>{t(`review.operation.${proposal.operation}`)}</Badge>
@@ -724,6 +783,7 @@ function ProposalCard({ proposal: incoming, refresh }) {
     <h3>{t('review.proposed')}</h3><p className="dm-prewrap">{proposal.content}</p>
     {proposal.conditions && <p className="dm-prewrap"><span className="dm-muted">{t('memory.conditions')}: </span>{proposal.conditions}</p>}
     {proposal.reason && <p className="dm-prewrap dm-muted">{t('detail.reason')}: {proposal.reason}</p>}
+     <EvidenceList entries={evidence} review />
     {proposal.targetId && <div className="dm-actions">
       <button type="button" className="dm-text-button" aria-expanded={compare || decision === 'accept'} onClick={() => setCompare(value => !value)}>{t('review.compare')}</button>
       <button type="button" className="dm-text-button" onClick={() => openMemory(proposal.targetId)}>{t('review.target')}</button>
@@ -743,7 +803,7 @@ function ProposalCard({ proposal: incoming, refresh }) {
       {proposal.sourceIds.map(id => <li key={id} className="dm-code">{id}</li>)}
     </ul></details>}
     {pending && !decision && <div className="dm-actions">
-      <button type="button" className="dm-button dm-primary" disabled={op.busy} onClick={() => setDecision('accept')}>{t('review.accept')}</button>
+      <button type="button" className="dm-button dm-primary" disabled={op.busy || conflict} onClick={() => setDecision('accept')}>{t('review.accept')}</button>
       <button type="button" className="dm-button" disabled={op.busy} onClick={() => setDecision('reject')}>{t('review.reject')}</button>
     </div>}
     {pending && decision && <ConfirmSection title={`review.${decision}Title`} confirmLabel={`review.${decision}`} busy={op.busy}

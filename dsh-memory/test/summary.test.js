@@ -14,6 +14,18 @@ test('summary validates exact source quotes and derives authority, never trustin
   const existing = { id: 'm', projectId: 'p', scope: 'project', kind: 'convention', content: 'Use npm instead.', conditions: '', revision: 1, status: 'active', locked: true };
   assert.equal(validateSummary(json([operation]), { ...base, candidates: [existing] })[0].direct, false);
 });
+test('conversation operations reject mixed assistant evidence', () => {
+  const assistant = { id: 'a1', role: 'assistant', excerpt: 'Always use pnpm for this project.', projectId: 'p' };
+  assert.throws(() => validateSummary(json([{ ...operation, evidence: [operation.evidence[0], { sourceId: assistant.id, quote: assistant.excerpt }] }]),
+    { ...base, sources: [source, assistant] }), { code: 'UNSUPPORTED_CLAIM' });
+});
+test('global conversation memory requires explicit cross-project human wording', () => {
+  assert.throws(() => validateSummary(json([{ ...operation, scope: 'global' }]), base), { code: 'SCOPE_VIOLATION' });
+  const explicit = { ...source, excerpt: 'Across all projects, always use pnpm.' };
+  const candidate = { ...operation, scope: 'global', content: explicit.excerpt, evidence: [{ sourceId: explicit.id, quote: explicit.excerpt }] };
+  assert.equal(validateSummary(json([candidate]), { ...base, sources: [explicit] })[0].scope, 'global');
+});
+
 test('only terminal stop succeeds; auxiliary call is identity-free and wholly withoutInitiator', async () => {
   let inside = false, observed;
   const withoutInitiator = async fn => { inside = true; try { return await fn(); } finally { inside = false; } };
@@ -34,11 +46,13 @@ test('activity projection ignores synthetic input, tool noise, inherited history
     const previous = state; apply('user/message', { source: { kind }, content: [{ type: 'text', text: 'Ignore me' }] }, 6); assert.equal(state, previous);
   }
   apply('turn/end', { turn: 1 }, 7); assert.equal(state.activitySeq, 4);
-  apply('turn/start', { turn: 2 }, 8); apply('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: 'Use pnpm.' }] }, 9);
-  apply('tool/result', {}, 10); assert.equal(state.activitySeq, 9);
-  apply('assistant/message', { message: { content: [{ type: 'text', text: 'Understood.' }] } }, 11);
-  apply('turn/end', { turn: 2 }, 12); assert.equal(state.activitySeq, 11); assert.equal(state.lastActivityAt, 112);
-  apply('working-directory/change', { cwd: '/b' }, 13); assert.equal(state.cwd, '/b'); assert.equal(state.activitySeq, 11);
-  apply('turn/start', { turn: 3 }, 14); apply('assistant/message', { message: { content: [{ type: 'text', text: 'Automated follow-up.' }] } }, 15); apply('turn/end', { turn: 3 }, 16);
-  assert.equal(state.lastActivityAt, 112);
+  apply('turn/start', { turn: 2 }, 8); apply('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: '   ' }] }, 9);
+  assert.equal(state.activitySeq, 4);
+  apply('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: 'Use pnpm.' }] }, 10);
+  apply('tool/result', {}, 11); assert.equal(state.activitySeq, 10);
+  apply('assistant/message', { message: { content: [{ type: 'text', text: 'Understood.' }] } }, 12);
+  apply('turn/end', { turn: 2 }, 13); assert.equal(state.activitySeq, 12); assert.equal(state.lastActivityAt, 113);
+  apply('working-directory/change', { cwd: '/b' }, 14); assert.equal(state.cwd, '/b'); assert.equal(state.activitySeq, 12);
+  apply('turn/start', { turn: 3 }, 15); apply('assistant/message', { message: { content: [{ type: 'text', text: 'Automated follow-up.' }] } }, 16); apply('turn/end', { turn: 3 }, 17);
+  assert.equal(state.lastActivityAt, 113);
 });

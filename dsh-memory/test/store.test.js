@@ -63,7 +63,7 @@ test('consumption is planned then confirmed, deduplicated per memory/session/tur
   assert.equal(db.get({ id: m.id }).usageCount, 2); assert.equal(db.get({ id: m.id }).updatedAt, m.updatedAt);
 });
 
-test('locks, forget tombstones and source suppression survive replay; only restore revives', t => {
+test('locks and forget tombstones survive replay; source ignores stay memory-specific', t => {
   const { db, make, source, operation } = fixture(t), m = make('Use pnpm.');
   const p = db.stageProposal({ sources: [source()], proposal: operation({ operation: 'UPDATE', targetId: m.id, expectedRevision: 1, content: 'Use npm.' }) });
   assert.throws(() => db.resolve({ id: p.id, decision: 'accept' }), { code: 'LOCKED' });
@@ -72,9 +72,40 @@ test('locks, forget tombstones and source suppression survive replay; only resto
   const forgotten = db.forget({ id: m.id, expectedRevision: 1 }); assert.equal(forgotten.status, 'forgotten');
   assert.throws(() => make('Use pnpm.'), { code: 'FORGOTTEN' });
   const replay = db.stageProposal({ sources: [source('original')], proposal: operation({ content: 'Rephrased old advice.', sourceIds: ['original'] }) });
-  assert.equal(replay.status, 'rejected');
+  assert.equal(replay.status, 'pending');
   assert.equal(db.resolve({ id: p.id, decision: 'accept' }).status, 'stale');
   const restored = db.restore({ id: m.id, expectedRevision: forgotten.revision }); assert.equal(restored.status, 'active'); assert.equal(restored.locked, true);
+});
+
+test('conflict proposals cannot be accepted and leave the target unchanged', t => {
+  const { db, source, operation, make } = fixture(t), target = make('Original rule.');
+  const unlocked = db.updateMemory({ id: target.id, expectedRevision: target.revision, locked: false });
+  const conflict = db.stageProposal({ sources: [source()], proposal: operation({
+    operation: 'CONFLICT', targetId: target.id, expectedRevision: unlocked.revision, content: 'Replacement rule.'
+  }) });
+  assert.equal(conflict.operation, 'CONFLICT');
+  assert.throws(() => db.resolve({ id: conflict.id, decision: 'accept' }), { code: 'CONFLICT_PROPOSAL' });
+  assert.equal(db.get({ id: target.id }).content, target.content);
+  assert.equal(db.proposals({ status: 'all' }).items.find(item => item.id === conflict.id).status, 'pending');
+});
+
+test('project listing can be narrowed for agent-scoped reads', t => {
+  const { db, a, b } = fixture(t);
+  assert.deepEqual(db.projects({ projectId: a.id }).items.map(project => project.id), [a.id]);
+  assert.deepEqual(db.projects({ projectId: b.id }).items.map(project => project.id), [b.id]);
+});
+
+test('proposal and memory evidence expose role and project provenance', t => {
+  const { db, a, source, operation } = fixture(t);
+  const staged = db.stageProposal({ sources: [source()], proposal: operation() });
+  assert.equal(staged.evidence[0].sourceId, 'one');
+  assert.equal(staged.evidence[0].projectId, a.id);
+  assert.equal(staged.evidence[0].role, 'user');
+  assert.equal(staged.evidence[0].quote, 'Always use pnpm for this project.');
+  db.resolve({ id: staged.id, decision: 'accept' });
+  const detail = db.get({ id: db.list({ projectId: a.id }).items[0].id });
+  assert.equal(detail.sources[0].projectId, a.id);
+  assert.equal(detail.sources[0].role, 'user');
 });
 
 test('cross-project evidence and targets fail closed', t => {
@@ -96,6 +127,17 @@ test('initialize always stages pending; atomic successful summary advances exact
   db.commitBatch({ jobId: j.id, groups: [{ projectId: a.id, sources: [source('two')], operations: [operation({ sourceIds: ['two'] })] }], cursor: { sessionId: 's', from: -1, to: 10 }, automatic: true });
   assert.equal(db.session({ id: 's' }).cursor, 10); assert.equal(db.info().stats.active, 1);
   assert.throws(() => db.commitBatch({ jobId: j.id, cursor: { sessionId: 's', from: -1, to: 10 } }), { code: 'CANCELLED' });
+});
+
+test('empty summaries preserve source range and block idle retries', t => {
+  const { db, a, source, now } = fixture(t);
+  db.trackSession({ id: 'empty', projectId: a.id, baseline: -1, activitySeq: 5, lastActivityAt: now(), running: false });
+  const job = db.queueJob({ kind: 'summarize', projectId: a.id, sessionId: 'empty', payload: { from: -1, to: 5 } });
+  db.startJob(job);
+  db.commitBatch({ jobId: job.id, cursor: { sessionId: 'empty', from: -1, to: 5 }, groups: [{ projectId: a.id, sources: [source('empty-source')], operations: [] }] });
+  assert.equal(db.session({ id: 'empty' }).cursor, -1);
+  assert.equal(db.session({ id: 'empty' }).blockedSeq, 5);
+  assert.match(db.job(job).phase, /no durable memories/);
 });
 
 test('inactivity is per session, reset by activity; project override and running state apply', t => {
