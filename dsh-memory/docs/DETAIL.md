@@ -1,0 +1,15 @@
+# Memory
+
+## What it does
+
+Memory adds a native sidebar panel for global and project-scoped reusable knowledge. Each item keeps its scope, conditions, revision history, evidence sources, creation/update times, and usage records. Search is scope-filtered before keyword or local-vector ranking.
+
+When a session has been inactive for the configured period (30 minutes by default), the plugin can queue an incremental reconciliation job. The job reads only genuine human-backed activity and bounded assistant context, validates exact evidence quotes, and writes proposals atomically. Direct, literal project conventions may be applied automatically; changes, conflicts, global facts, and ambiguous additions remain pending until approved.
+
+Project initialization is explicit: bind a project, select files from a fixed safe documentation/configuration allowlist, review the privacy disclosure, then generate pending proposals. No project scripts run and old conversations are not bulk imported.
+
+## Data and privacy
+
+SQLite, sources, usage records, and local embeddings are stored under the active DSH profile. Secret-like text is rejected or redacted. The pinned `Xenova/multilingual-e5-small` model is local and can be downloaded with user authorization. Summary generation uses the selected DSH model, so its source excerpts may be sent to that provider; the UI asks for confirmation before generation or policy changes.
+
+For the exact current limits and wire contract, see `CONTRACT.md` in the development package. If local embeddings are unavailable, the panel reports fallback keyword retrieval rather than claiming semantic readiness.

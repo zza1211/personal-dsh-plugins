@@ -1,0 +1,5 @@
+- insert:
+    - id: paper-reader
+      name: '@local/dsh-paper-reader'
+      config:
+        dataDir: !!js dshHomePath('paper-reader-pdfs')

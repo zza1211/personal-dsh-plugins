@@ -1,0 +1,30 @@
+# Dependencies and build caches
+node_modules/
+.cache/
+dist/
+coverage/
+.tmp/
+
+# Packed bundles
+*.tgz
+
+# Runtime data that must never be committed
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+data/
+
+# Local secrets and credentials (defense in depth; none are tracked today)
+.env
+.env.*
+.credentials.yaml
+*.pem
+*.key
+
+# Scratch files from the workspace root
+.tmp-*
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db

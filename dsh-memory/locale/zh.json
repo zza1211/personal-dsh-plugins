@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "记忆",
+    "description": "本地保存、检索并审核全局与项目记忆；支持按会话空闲时间生成待审核建议。",
+    "detail": "docs/DETAIL.md"
+  }
+}

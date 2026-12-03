@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Paper reader",
+    "description": "Open a persistent paper workspace from the sidebar. Import a local PDF path or upload a file, translate or ask about selected text or the whole paper, take notes, and maintain one evolving summary and reflection per paper. Choose separate translation and analysis models from the DSH model catalog. Background tasks can be cancelled; when automatic summaries are enabled, importing or saving notes may incur model charges. Imported PDFs are independent snapshots; deletion never touches the original. Export notes and results as Markdown. Extractable text only: OCR and visual figure interpretation are not included. Check formulas, tables and column order against the PDF. Limit: 30 MiB and 600 pages per PDF."
+  }
+}

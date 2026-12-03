@@ -1,0 +1,10 @@
+# Keep LF in the working tree on every platform: client.js is a committed build
+# artifact and esbuild inlines src/styles.css verbatim, so a CRLF checkout would
+# make a rebuild differ from the committed bundle.
+* text=auto eol=lf
+
+*.svg text
+*.png binary
+*.jpg binary
+*.tgz binary
+*.onnx binary
