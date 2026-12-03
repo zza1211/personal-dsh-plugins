@@ -322,7 +322,6 @@ export class MemoryStore {
     const item = proposal(row);
     assert(item.operation !== 'CONFLICT', 'CONFLICT_PROPOSAL', 'Conflict proposals require explicit resolution and cannot be accepted.');
     const sourceIds = item.sourceIds;
-    assert(!sourceIds.some(sourceId => this.db.prepare('SELECT 1 FROM source_ignores WHERE source_id=? LIMIT 1').get(sourceId)), 'FORGOTTEN', 'Proposal contains a forgotten source.');
     let memoryId;
     if (item.operation === 'ADD') memoryId = this._create(item, sourceIds, item.reason);
     else {
@@ -331,6 +330,7 @@ export class MemoryStore {
         this.db.prepare("UPDATE proposals SET status='stale' WHERE id=?").run(proposalId); return;
       }
       assert(target.scope === item.scope && target.project_id === item.projectId, 'SCOPE_VIOLATION', 'Target scope changed.');
+      assert(!sourceIds.some(sourceId => this.db.prepare('SELECT 1 FROM source_ignores WHERE source_id=? AND memory_id=? LIMIT 1').get(sourceId, target.id)), 'FORGOTTEN', 'Proposal contains evidence forgotten for this memory.');
       if (item.operation === 'NOOP') {
         assert(contentHash(target.content, target.conditions) === contentHash(item.content, item.conditions), 'INVALID_NOOP', 'NOOP cannot replace content.');
         memoryId = target.id;

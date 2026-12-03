@@ -73,6 +73,7 @@ test('locks and forget tombstones survive replay; source ignores stay memory-spe
   assert.throws(() => make('Use pnpm.'), { code: 'FORGOTTEN' });
   const replay = db.stageProposal({ sources: [source('original')], proposal: operation({ content: 'Rephrased old advice.', sourceIds: ['original'] }) });
   assert.equal(replay.status, 'pending');
+  assert.equal(db.resolve({ id: replay.id, decision: 'accept' }).status, 'accepted');
   assert.equal(db.resolve({ id: p.id, decision: 'accept' }).status, 'stale');
   const restored = db.restore({ id: m.id, expectedRevision: forgotten.revision }); assert.equal(restored.status, 'active'); assert.equal(restored.locked, true);
 });
