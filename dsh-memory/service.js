@@ -3,7 +3,7 @@ import { StorageClient } from './storage.js';
 import { identifyProject, listSources, readSources } from './projects.js';
 import { MemoryProjection } from './projection.js';
 import { extractSessionRange } from './extraction.js';
-import { runSummary } from './summary.js';
+import { runSummary, runSummaryBatches } from './summary.js';
 import { DEFAULT_SETTINGS, MemoryError, errorText, id, throwIfAborted, validateSettings } from './common.js';
 import { EmbeddingClient, EMBEDDING_FINGERPRINT, EMBEDDING_SPEC } from './embedding.js';
 
@@ -494,9 +494,9 @@ export class MemoryService {
       const project = await this.storage.call('project', { id: job.projectId });
       const loaded = await readSources(project, job.payload.paths, signal);
       const candidates = await this.storage.call('candidates', { projectId: project.id });
-      const summary = await this.summary({ sources: loaded.sources, candidates, projectId: project.id, initialization: true, signal });
+      const groups = await this.summaryBatches({ jobId: job.id, sources: loaded.sources, candidates, projectId: project.id, initialization: true, signal });
       throwIfAborted(signal);
-      await this.storage.call('commitBatch', { jobId: job.id, groups: [{ projectId: project.id, sources: loaded.sources, operations: summary }] });
+      await this.storage.call('commitBatch', { jobId: job.id, groups });
       void this.indexPendingEmbeddings();
       return;
     }
@@ -529,9 +529,9 @@ export class MemoryService {
       return;
     }
     const candidates = await this.storage.call('candidates', { projectId: job.projectId });
-    const summary = await this.summary({ sources: extracted.sources, candidates, projectId: job.projectId, initialization: false, signal });
+    const groups = await this.summaryBatches({ jobId: job.id, sources: extracted.sources, candidates, projectId: job.projectId, initialization: false, signal });
     throwIfAborted(signal);
-    await this.storage.call('commitBatch', { jobId: job.id, cursor: { sessionId: session.id, from: job.payload.from, to: extracted.to }, groups: [{ projectId: job.projectId, sources: extracted.sources, operations: summary }] });
+    await this.storage.call('commitBatch', { jobId: job.id, cursor: { sessionId: session.id, from: job.payload.from, to: extracted.to }, groups });
     void this.indexPendingEmbeddings();
   }
 
@@ -568,6 +568,14 @@ export class MemoryService {
     const selection = this.settings.summaryModel ?? this.ctx?.agentDefaultModel?.currentSelection?.();
     const withoutInitiator = this.ctx?.agents?.withoutInitiator ? fn => this.ctx.agents.withoutInitiator(fn) : fn => fn();
     return runSummary({ llm, withoutInitiator, selection, sources, candidates, projectId, initialization, signal });
+  }
+
+  async summaryBatches({ jobId, sources, candidates, projectId, initialization, signal }) {
+    const llm = this.ctx?.llm; if (!llm) throw new MemoryError('NO_SUMMARY_MODEL', 'The DSH LLM service is unavailable.');
+    const selection = this.settings.summaryModel ?? this.ctx?.agentDefaultModel?.currentSelection?.();
+    const withoutInitiator = this.ctx?.agents?.withoutInitiator ? fn => this.ctx.agents.withoutInitiator(fn) : fn => fn();
+    return runSummaryBatches({ llm, withoutInitiator, selection, sources, candidates, projectId, initialization, signal,
+      onProgress: progress => jobId ? this.storage.call('progress', { id: jobId, phase: `summary ${progress.completed}/${progress.total}`, progress: progress.completed, total: progress.total }) : null });
   }
 
   async idleTick() {

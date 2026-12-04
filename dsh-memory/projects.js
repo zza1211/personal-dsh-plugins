@@ -100,7 +100,7 @@ export async function listSources(project, signal) {
 }
 export async function readSources(project, selected, signal) {
   assert(Array.isArray(selected) && selected.length > 0 && selected.length <= SOURCE_LIMITS.files, 'INVALID_INPUT', 'Select 1–24 supported source files.');
-  const paths = [...new Set(selected)], sources = []; let bytes = 0;
+  const paths = [...new Set(selected)].sort((a, b) => ALLOWED_SOURCES.indexOf(a) - ALLOWED_SOURCES.indexOf(b)), sources = []; let bytes = 0;
   for (const relative of paths) {
     throwIfAborted(signal);
     const file = await safeFile(project.root, relative);
@@ -110,8 +110,9 @@ export async function readSources(project, selected, signal) {
     bytes += read.bytes;
     assert(bytes <= SOURCE_LIMITS.totalBytes, 'FILES_TOO_LARGE', 'Selected files exceed the 384 KiB total limit. Select fewer files.');
     const content = redact(read.content), digest = hash(content);
-    for (let offset = 0; offset < content.length; offset += SOURCE_LIMITS.chunkChars) {
-      const excerpt = content.slice(offset, offset + SOURCE_LIMITS.chunkChars);
+    const codePoints = [...content];
+    for (let offset = 0; offset < codePoints.length; offset += SOURCE_LIMITS.chunkChars) {
+      const excerpt = codePoints.slice(offset, offset + SOURCE_LIMITS.chunkChars).join('');
       if (excerpt.trim()) sources.push({ id: `file:${hash(`${project.id}\n${relative}\n${digest}\n${offset}`)}`, kind: 'file', projectId: project.id,
         path: relative, excerpt, role: 'file', createdAt: Date.now() });
     }

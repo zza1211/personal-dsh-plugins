@@ -1,11 +1,70 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runSummary, validateSummary } from '../summary.js';
+import { mergeSummaryGroups, runSummary, runSummaryBatches, selectSummaryCandidates, splitSummarySources, validateSummary } from '../summary.js';
 import { MemoryProjection } from '../projection.js';
 const source = { id: 's1', role: 'user', excerpt: 'Always use pnpm for this project.', projectId: 'p' };
 const operation = { operation: 'ADD', scope: 'project', targetId: null, expectedRevision: null, content: source.excerpt, conditions: '', kind: 'convention', reason: 'Explicit project convention.', confidence: 1, evidence: [{ sourceId: 's1', quote: source.excerpt }] };
 const json = ops => JSON.stringify({ operations: ops });
 const base = { sources: [source], candidates: [], projectId: 'p' };
+test('summary prompt candidates are bounded but validation keeps the full set', () => {
+  const candidates = Array.from({ length: 10 }, (_, index) => ({ id: `m-${index}`, scope: 'project', projectId: 'p', kind: 'fact', content: `Fact${index} ${'x'.repeat(1000)}`, conditions: '', revision: 1, status: 'active', locked: true }));
+  const selected = selectSummaryCandidates(candidates, [{ excerpt: 'Fact4' }], { candidateChars: 2500, candidateCount: 10, sourceChars: 24000, sourceCount: 4 });
+  assert.ok(selected.length < candidates.length);
+  assert.equal(selected[0].id, 'm-4');
+  const oversized = selectSummaryCandidates([{ ...candidates[4], content: 'Fact4 ' + 'y'.repeat(4000) }], [{ excerpt: 'Fact4' }], { candidateChars: 100, candidateCount: 10, sourceChars: 24000, sourceCount: 4 });
+  assert.deepEqual(oversized, []);
+});
+
+test('summary deduplication keeps distinct scopes and kinds separate', () => {
+  const make = (scope, kind, projectId, sourceId) => ({ operation: 'ADD', scope, projectId, kind, targetId: null, content: 'Same durable fact.', conditions: '', sourceIds: [sourceId] });
+  const groups = mergeSummaryGroups([
+    { projectId: 'p', sources: [{ id: 'p-source', excerpt: 'Same durable fact.' }], operations: [make('project', 'fact', 'p', 'p-source')] },
+    { projectId: null, sources: [{ id: 'g-source', excerpt: 'Same durable fact.' }], operations: [make('global', 'preference', null, 'g-source')] },
+  ]);
+  assert.equal(groups.flatMap(group => group.operations).length, 2);
+  assert.deepEqual(groups.flatMap(group => group.operations.map(operation => operation.sourceIds)).flat(), ['p-source', 'g-source']);
+});
+
+test('summary sources are split into bounded batches without losing exact provenance', () => {
+  const sources = Array.from({ length: 5 }, (_, index) => ({ id: `source-${index}`, role: 'file', projectId: 'p', excerpt: 'x'.repeat(5000) }));
+  const batches = splitSummarySources(sources);
+  assert.equal(batches.length, 2);
+  assert.deepEqual(batches.map(batch => batch.reduce((sum, item) => sum + item.excerpt.length, 0)), [15000, 10000]);
+  assert.deepEqual(batches.flat().map(item => item.id), sources.map(item => item.id));
+});
+
+test('summary retries max-token batches by bisecting before commit', async () => {
+  const sources = Array.from({ length: 4 }, (_, index) => ({ id: `source-${index}`, role: 'file', projectId: 'p', excerpt: `Fact ${index} is required.` }));
+  const calls = [];
+  const llm = { async *stream(request) {
+    const payload = JSON.parse(request.messages[0].content[0].text); calls.push(payload.sources.length);
+    if (payload.sources.length > 1) { yield { type: 'finish', reason: { kind: 'max-tokens' } }; return; }
+    const item = payload.sources[0];
+    yield { type: 'block-end', index: 0, block: { type: 'text', text: json([{ ...operation, content: item.text, evidence: [{ sourceId: item.id, quote: item.text }] }]) } };
+    yield { type: 'finish', reason: { kind: 'stop' } };
+  } };
+  const groups = await runSummaryBatches({ ...base, sources, initialization: true, llm, withoutInitiator: async fn => fn(), selection: { provider: 'p', model: 'm' } });
+  assert.deepEqual(groups.flatMap(group => group.sources.map(item => item.id)), sources.map(item => item.id));
+  assert.equal(groups.flatMap(group => group.operations).length, 4);
+  assert.ok(calls.some(count => count > 1));
+});
+
+test('summary retries provider context errors by code', async () => {
+  const sources = [{ id: 'a', role: 'file', projectId: 'p', excerpt: 'A bounded project fact.' }, { id: 'b', role: 'file', projectId: 'p', excerpt: 'B bounded project fact.' }];
+  let calls = 0;
+  const llm = { async *stream(request) {
+    calls++;
+    const payload = JSON.parse(request.messages[0].content[0].text);
+    if (payload.sources.length > 1) { yield { type: 'finish', reason: { kind: 'error', failure: { code: 'CONTEXT_LENGTH_EXCEEDED', message: 'provider limit' } } }; return; }
+    const item = payload.sources[0];
+    yield { type: 'block-end', index: 0, block: { type: 'text', text: json([{ ...operation, content: item.text, evidence: [{ sourceId: item.id, quote: item.text }] }]) } };
+    yield { type: 'finish', reason: { kind: 'stop' } };
+  } };
+  const groups = await runSummaryBatches({ ...base, sources, initialization: true, llm, withoutInitiator: async fn => fn(), selection: { provider: 'p', model: 'm' } });
+  assert.equal(groups.flatMap(group => group.operations).length, 2);
+  assert.ok(calls >= 3);
+});
+
 test('summary validates exact source quotes and derives authority, never trusting model flags', () => {
   assert.equal(validateSummary(json([{ ...operation, direct: false }]), base)[0].direct, true);
   assert.throws(() => validateSummary(json([{ ...operation, evidence: [{ sourceId: 's1', quote: 'Invented evidence not present.' }] }]), base), { code: 'INVALID_QUOTE' });

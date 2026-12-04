@@ -6,7 +6,7 @@ Memory adds a native sidebar panel for global and project-scoped reusable knowle
 
 When a session has been inactive for the configured period (30 minutes by default), the plugin can queue an incremental reconciliation job. The job reads genuine human-backed activity plus bounded assistant context, but every conversation memory must cite only direct human evidence and exact quotes. Reconciliation writes proposals atomically; all generated changes, conflicts, global facts, and ambiguous additions remain pending until approved. No generated memory is silently applied.
 
-Project initialization is explicit: bind a project, select files from a fixed safe documentation/configuration allowlist, review the privacy disclosure, then generate pending proposals. No project scripts run and old conversations are not bulk imported.
+Project initialization is explicit: bind a project, select files from a fixed safe documentation/configuration allowlist, review the privacy disclosure, then generate pending proposals. Initialization and conversation reconciliation use bounded source shards and a single atomic commit; an output/context limit causes a smaller shard retry rather than committing truncated JSON. No project scripts run and old conversations are not bulk imported.
 
 ## Data and privacy
 
