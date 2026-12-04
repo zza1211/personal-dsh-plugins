@@ -70,6 +70,9 @@ test('summary validates exact source quotes and derives authority, never trustin
   assert.throws(() => validateSummary(json([{ ...operation, evidence: [{ sourceId: 's1', quote: 'Invented evidence not present.' }] }]), base), { code: 'INVALID_QUOTE' });
   assert.throws(() => validateSummary(json([operation]), { ...base, sources: [{ ...source, role: 'assistant' }] }), { code: 'UNSUPPORTED_CLAIM' });
   assert.throws(() => validateSummary(json([{ ...operation, scope: 'global' }]), { ...base, initialization: true, sources: [{ ...source, role: 'file' }] }), { code: 'SCOPE_VIOLATION' });
+  assert.throws(() => validateSummary(json([operation]), { ...base, initialization: true }), { code: 'INVALID_SOURCE' });
+  const fileOperation = { ...operation, evidence: [{ sourceId: 's1', quote: source.excerpt }] };
+  assert.equal(validateSummary(json([fileOperation]), { ...base, initialization: true, sources: [{ ...source, role: 'file' }] })[0].scope, 'project');
   const existing = { id: 'm', projectId: 'p', scope: 'project', kind: 'convention', content: 'Use npm instead.', conditions: '', revision: 1, status: 'active', locked: true };
   assert.equal(validateSummary(json([operation]), { ...base, candidates: [existing] })[0].direct, false);
 });

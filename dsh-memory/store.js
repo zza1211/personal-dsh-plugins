@@ -4,8 +4,12 @@ import { dirname } from 'node:path';
 import { assert, contentHash, enumValue, hash, id, integer, KINDS, MemoryError, redact, safeContent, STATUSES, text, tokens } from './common.js';
 
 const json = value => JSON.stringify(value);
-const parse = value => value == null ? null : JSON.parse(value);
+const parse = value => { if (value == null) return null; try { return JSON.parse(value); } catch { return null; } };
 const number = value => Number(value ?? 0);
+function ensureColumn(db, table, column, definition) {
+  const columns = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name));
+  if (!columns.has(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
 const memorySelect = `SELECT m.*, (SELECT COUNT(*) FROM usages u WHERE u.memory_id=m.id) AS usage_count,
   (SELECT MAX(created_at) FROM usages u WHERE u.memory_id=m.id) AS last_used_at,
   (SELECT COUNT(*) FROM memory_sources s WHERE s.memory_id=m.id) AS source_count FROM memories m`;
@@ -13,6 +17,10 @@ function memory(row) {
   if (!row) return null;
   return { id: row.id, scope: row.scope, projectId: row.project_id, kind: row.kind, content: row.content,
     conditions: row.conditions, status: row.status, locked: Boolean(row.locked), revision: row.revision,
+    confidence: Number(row.confidence ?? 0.5), directness: Number(row.directness ?? 0.5), ambiguity: Number(row.ambiguity ?? 0),
+    validFrom: row.valid_from ?? null, validTo: row.valid_to ?? null, observedAt: row.observed_at ?? null,
+    supersededBy: row.superseded_by ?? null, conflictGroup: row.conflict_group ?? null,
+    sourceQuality: Number(row.source_quality ?? 0.5), lastEvidenceAt: row.last_evidence_at ?? null,
     createdAt: row.created_at, updatedAt: row.updated_at, lastConfirmedAt: row.last_confirmed_at,
     lastUsedAt: row.last_used_at ?? null, usageCount: number(row.usage_count), sourceCount: number(row.source_count) };
 }
@@ -27,7 +35,7 @@ function proposal(row) {
   if (!row) return null;
   return { id: row.id, projectId: row.project_id, scope: row.scope, operation: row.operation,
     targetId: row.target_id, expectedRevision: row.expected_revision, content: row.content, conditions: row.conditions,
-    kind: row.kind, reason: row.reason, sourceIds: parse(row.source_ids), status: row.status, createdAt: row.created_at, jobId: row.job_id };
+    kind: row.kind, reason: row.reason, sourceIds: parse(row.source_ids) ?? [], evidence: parse(row.evidence_json) ?? [], status: row.status, createdAt: row.created_at, jobId: row.job_id };
 }
 
 /** Synchronous database owner. Production calls run exclusively in storage-worker.js. */
@@ -39,7 +47,7 @@ export class MemoryStore {
     this.db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;');
     this.db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
     const version = this.db.prepare("SELECT value FROM meta WHERE key='schemaVersion'").get();
-    if (version && version.value !== '1') { this.db.close(); throw new MemoryError('DB_VERSION', 'Unsupported memory database schema. Back up and upgrade the plugin.'); }
+    if (version && !['1', '2'].includes(version.value)) { this.db.close(); throw new MemoryError('DB_VERSION', 'Unsupported memory database schema. Back up and upgrade the plugin.'); }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS projects (
         id TEXT PRIMARY KEY, identity TEXT NOT NULL UNIQUE, name TEXT NOT NULL, root TEXT NOT NULL,
@@ -51,6 +59,9 @@ export class MemoryStore {
         project_id TEXT REFERENCES projects(id), kind TEXT NOT NULL, content TEXT NOT NULL,
         conditions TEXT NOT NULL DEFAULT '', content_hash TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'active', locked INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL,
+        confidence REAL NOT NULL DEFAULT 0.5, directness REAL NOT NULL DEFAULT 0.5, ambiguity REAL NOT NULL DEFAULT 0,
+        valid_from INTEGER, valid_to INTEGER, observed_at INTEGER, superseded_by TEXT, conflict_group TEXT,
+        source_quality REAL NOT NULL DEFAULT 0.5, last_evidence_at INTEGER,
         created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, last_confirmed_at INTEGER NOT NULL,
         CHECK((scope='global' AND project_id IS NULL) OR (scope='project' AND project_id IS NOT NULL)));
       CREATE INDEX IF NOT EXISTS memories_scope ON memories(scope, project_id, status);
@@ -85,7 +96,7 @@ export class MemoryStore {
       CREATE TABLE IF NOT EXISTS proposals (
         id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), scope TEXT NOT NULL, operation TEXT NOT NULL,
         target_id TEXT REFERENCES memories(id), expected_revision INTEGER, content TEXT NOT NULL,
-        conditions TEXT NOT NULL, kind TEXT NOT NULL, reason TEXT NOT NULL, source_ids TEXT NOT NULL,
+        conditions TEXT NOT NULL, kind TEXT NOT NULL, reason TEXT NOT NULL, source_ids TEXT NOT NULL, evidence_json TEXT NOT NULL DEFAULT '[]',
         status TEXT NOT NULL, created_at INTEGER NOT NULL, job_id TEXT REFERENCES jobs(id));
       CREATE TABLE IF NOT EXISTS sessions (
         id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), cwd TEXT, title TEXT NOT NULL DEFAULT '',
@@ -96,7 +107,18 @@ export class MemoryStore {
         fingerprint TEXT NOT NULL, dimensions INTEGER NOT NULL, vector BLOB NOT NULL);
       CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(memory_id UNINDEXED, tokens, tokenize='unicode61');
     `);
-    this.db.prepare("INSERT OR IGNORE INTO meta(key,value) VALUES('schemaVersion','1')").run();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const [column, definition] of [
+        ['confidence', 'REAL NOT NULL DEFAULT 0.5'], ['directness', 'REAL NOT NULL DEFAULT 0.5'], ['ambiguity', 'REAL NOT NULL DEFAULT 0'],
+        ['valid_from', 'INTEGER'], ['valid_to', 'INTEGER'], ['observed_at', 'INTEGER'], ['superseded_by', 'TEXT'], ['conflict_group', 'TEXT'],
+        ['source_quality', 'REAL NOT NULL DEFAULT 0.5'], ['last_evidence_at', 'INTEGER']
+      ]) ensureColumn(this.db, 'memories', column, definition);
+      ensureColumn(this.db, 'proposals', 'evidence_json', "TEXT NOT NULL DEFAULT '[]'");
+      this.db.prepare("INSERT OR IGNORE INTO meta(key,value) VALUES('schemaVersion','2')").run();
+      this.db.prepare("UPDATE meta SET value='2' WHERE key='schemaVersion'").run();
+      this.db.exec('COMMIT');
+    } catch (error) { this.db.exec('ROLLBACK'); this.db.close(); throw error; }
     this.db.prepare("INSERT OR IGNORE INTO meta(key,value) VALUES('installedAt',?)").run(String(this.now()));
   }
   tx(fn) {
@@ -106,7 +128,7 @@ export class MemoryStore {
   }
   close() { if (this.db.isOpen) this.db.close(); }
   info() {
-    return { schemaVersion: 1, installedAt: Number(this.db.prepare("SELECT value FROM meta WHERE key='installedAt'").get().value),
+    return { schemaVersion: 2, installedAt: Number(this.db.prepare("SELECT value FROM meta WHERE key='installedAt'").get().value),
       fts5: true, stats: { active: this.db.prepare("SELECT COUNT(*) AS n FROM memories WHERE status='active'").get().n,
         pending: this.db.prepare("SELECT COUNT(*) AS n FROM proposals WHERE status='pending'").get().n,
         usage: this.db.prepare('SELECT COUNT(*) AS n FROM usages').get().n } };
@@ -175,19 +197,48 @@ export class MemoryStore {
     for (const source of sources) {
       assert(source && ['session','file','manual'].includes(source.kind), 'INVALID_SOURCE', 'Invalid evidence kind.');
       text(source.id, 'sourceId', 256);
+      const createdAt = this._time(source.createdAt, this.now(), 'source.createdAt', false);
+      const seq = source.seq === undefined || source.seq === null ? null : integer(source.seq, 'source.seq', 0, 1000000000);
       this.db.prepare('INSERT OR IGNORE INTO sources(id,kind,project_id,session_id,seq,path,excerpt,role,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
-        .run(source.id, source.kind, source.projectId ?? null, source.sessionId ?? null, source.seq ?? null, source.path ?? null,
-          redact(text(source.excerpt, 'source excerpt', 16000, true)), source.role ?? null, source.createdAt ?? this.now());
+        .run(source.id, source.kind, source.projectId ?? null, source.sessionId ?? null, seq, source.path ?? null,
+          redact(text(source.excerpt, 'source excerpt', 16000, true)), source.role ?? null, createdAt);
     }
   }
   _link(memoryId, sourceIds) {
     for (const sourceId of sourceIds) this.db.prepare('INSERT OR IGNORE INTO memory_sources(memory_id,source_id) VALUES(?,?)').run(memoryId, sourceId);
-    if (sourceIds.length) this.db.prepare('UPDATE memories SET last_confirmed_at=? WHERE id=?').run(this.now(), memoryId);
+    if (sourceIds.length) {
+      const latest = this.db.prepare(`SELECT MAX(s.created_at) AS at, AVG(CASE WHEN s.role='user' THEN 1.0 WHEN s.role='file' THEN 0.8 WHEN s.role='assistant' THEN 0.2 ELSE 0.5 END) AS quality
+        FROM sources s WHERE s.id IN (${sourceIds.map(() => '?').join(',')})`).get(...sourceIds);
+      this.db.prepare('UPDATE memories SET last_confirmed_at=?,last_evidence_at=?,source_quality=? WHERE id=?')
+        .run(this.now(), latest?.at ?? this.now(), Number(latest?.quality ?? 0.5), memoryId);
+    }
+  }
+  _bounded(value, fallback, name) {
+    const next = value === undefined || value === null ? Number(fallback ?? 0.5) : Number(value);
+    assert(Number.isFinite(next) && next >= 0 && next <= 1, 'INVALID_INPUT', `${name} must be between 0 and 1.`);
+    return next;
+  }
+  _time(value, fallback, name, nullable = true) {
+    if (value === undefined || value === null) { if (fallback !== undefined && fallback !== null) return fallback; assert(nullable, 'INVALID_INPUT', `${name} is required.`); return null; }
+    assert(Number.isSafeInteger(value) && value >= 0, 'INVALID_INPUT', `${name} must be a non-negative epoch millisecond.`); return value;
+  }
+  _lifecycle(input, row = null, manual = false) {
+    const confidence = this._bounded(input.confidence, row?.confidence ?? (manual ? 1 : 0.5), 'confidence');
+    const directness = this._bounded(input.directness, row?.directness ?? (manual ? 1 : 0.5), 'directness');
+    const ambiguity = this._bounded(input.ambiguity, row?.ambiguity ?? 0, 'ambiguity');
+    const validFrom = this._time(input.validFrom, row?.valid_from, 'validFrom');
+    const validTo = this._time(input.validTo, row?.valid_to, 'validTo');
+    assert(validFrom === null || validTo === null || validTo >= validFrom, 'INVALID_INPUT', 'validTo must be after validFrom.');
+    return { confidence, directness, ambiguity, validFrom, validTo, observedAt: this._time(input.observedAt, row?.observed_at ?? this.now(), 'observedAt', false),
+      supersededBy: input.supersededBy === undefined ? row?.superseded_by ?? null : input.supersededBy,
+      conflictGroup: input.conflictGroup === undefined ? row?.conflict_group ?? null : input.conflictGroup,
+      sourceQuality: this._bounded(input.sourceQuality, row?.source_quality ?? (manual ? 1 : 0.5), 'sourceQuality') };
   }
   _create(input, sourceIds, reason, manual = false) {
     const { scope, projectId } = this._scope(input);
     const content = safeContent(input.content), conditions = safeContent(input.conditions ?? '', 'conditions', 1000, true);
     assert(safeContent(content) === content, 'INVALID_INPUT', 'Invalid content.');
+    const lifecycle = this._lifecycle(input, null, manual);
     const fingerprint = contentHash(content, conditions);
     const existing = this.db.prepare('SELECT * FROM memories WHERE scope=? AND project_id IS ? AND content_hash=? ORDER BY created_at LIMIT 1').get(scope, projectId, fingerprint);
     if (existing) {
@@ -195,8 +246,12 @@ export class MemoryStore {
       this._link(existing.id, sourceIds); return existing.id;
     }
     const memoryId = id(), now = this.now();
-    this.db.prepare('INSERT INTO memories(id,scope,project_id,kind,content,conditions,content_hash,status,locked,revision,created_at,updated_at,last_confirmed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(memoryId, scope, projectId, enumValue(input.kind ?? 'fact', KINDS, 'kind'), content, conditions, fingerprint, 'active', Number(manual), 1, now, now, now);
+    this.db.prepare(`INSERT INTO memories(id,scope,project_id,kind,content,conditions,content_hash,status,locked,revision,
+      confidence,directness,ambiguity,valid_from,valid_to,observed_at,superseded_by,conflict_group,source_quality,last_evidence_at,
+      created_at,updated_at,last_confirmed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(memoryId, scope, projectId, enumValue(input.kind ?? 'fact', KINDS, 'kind'), content, conditions, fingerprint, 'active', Number(manual), 1,
+        lifecycle.confidence, lifecycle.directness, lifecycle.ambiguity, lifecycle.validFrom, lifecycle.validTo, lifecycle.observedAt, lifecycle.supersededBy, lifecycle.conflictGroup,
+        lifecycle.sourceQuality, now, now, now, now);
     const row = this._raw(memoryId); this._version(row, reason); this._index(row); this._link(memoryId, sourceIds); return memoryId;
   }
   createMemory(input) {
@@ -215,14 +270,20 @@ export class MemoryStore {
     const conditions = input.conditions === undefined ? row.conditions : safeContent(input.conditions, 'conditions', 1000, true);
     const kind = input.kind === undefined ? row.kind : enumValue(input.kind, KINDS, 'kind');
     const status = input.status === undefined ? row.status : enumValue(input.status, ['active','disabled','superseded'], 'status');
+    const lifecycle = this._lifecycle(input, row);
+    const lifecycleChanged = lifecycle.confidence !== Number(row.confidence ?? 0.5) || lifecycle.directness !== Number(row.directness ?? 0.5) || lifecycle.ambiguity !== Number(row.ambiguity ?? 0)
+      || lifecycle.validFrom !== row.valid_from || lifecycle.validTo !== row.valid_to || lifecycle.observedAt !== row.observed_at || lifecycle.supersededBy !== row.superseded_by
+      || lifecycle.conflictGroup !== row.conflict_group || lifecycle.sourceQuality !== Number(row.source_quality ?? 0.5);
     const changed = content !== row.content || conditions !== row.conditions || kind !== row.kind;
     assert(input.locked === undefined || typeof input.locked === 'boolean', 'INVALID_INPUT', 'locked must be boolean.');
     const locked = input.locked === undefined ? (allowLocked && changed ? 1 : row.locked) : Number(input.locked);
-    if (!changed && status === row.status && locked === row.locked) return row.id;
+    if (!changed && !lifecycleChanged && status === row.status && locked === row.locked) return row.id;
     const fingerprint = contentHash(content, conditions);
     assert(!this.db.prepare("SELECT id FROM memories WHERE scope=? AND project_id IS ? AND content_hash=? AND status='forgotten' AND id<>?").get(row.scope, row.project_id, fingerprint, row.id), 'FORGOTTEN', 'This content was forgotten; use explicit restore.');
-    this.db.prepare('UPDATE memories SET content=?,conditions=?,kind=?,content_hash=?,status=?,locked=?,revision=revision+1,updated_at=? WHERE id=?')
-      .run(content, conditions, kind, fingerprint, status, locked, changed ? this.now() : row.updated_at, row.id);
+    this.db.prepare(`UPDATE memories SET content=?,conditions=?,kind=?,content_hash=?,status=?,locked=?,revision=revision+1,
+      confidence=?,directness=?,ambiguity=?,valid_from=?,valid_to=?,observed_at=?,superseded_by=?,conflict_group=?,source_quality=?,last_evidence_at=?,updated_at=? WHERE id=?`)
+      .run(content, conditions, kind, fingerprint, status, locked, lifecycle.confidence, lifecycle.directness, lifecycle.ambiguity, lifecycle.validFrom, lifecycle.validTo, lifecycle.observedAt, lifecycle.supersededBy,
+        lifecycle.conflictGroup, lifecycle.sourceQuality, lifecycleChanged ? this.now() : row.last_evidence_at, changed || lifecycleChanged ? this.now() : row.updated_at, row.id);
     const next = this._raw(row.id); this._version(next, reason); this._index(next); return row.id;
   }
   updateMemory(input) { return this.tx(() => this.get({ id: this._update(input, 'Manual edit') })); }
@@ -253,7 +314,8 @@ export class MemoryStore {
     if (!item) return null;
     item.evidence = item.sourceIds.map(sourceId => {
       const source = this.db.prepare('SELECT id,kind,project_id AS projectId,session_id AS sessionId,seq,path,excerpt,role,created_at AS createdAt FROM sources WHERE id=?').get(sourceId);
-      return source ? { sourceId: source.id, ...source, quote: source.excerpt.slice(0, 2000) } : { sourceId };
+      const saved = item.evidence.find(entry => entry.sourceId === sourceId) ?? {};
+      return source ? { sourceId: source.id, ...source, ...(saved.quote ? { quote: saved.quote, quoteHash: saved.quoteHash ?? contentHash(saved.quote) } : {}) } : { sourceId, ...saved };
     });
     return item;
   }
@@ -304,10 +366,21 @@ export class MemoryStore {
     const matching = !target || target.revision === expectedRevision;
     const auto = !forcePending && scope.scope === 'project' && matching && (!target || (!target.locked && target.status === 'active')) && operation !== 'CONFLICT';
     const proposalId = id();
-    this.db.prepare('INSERT INTO proposals(id,project_id,scope,operation,target_id,expected_revision,content,conditions,kind,reason,source_ids,status,created_at,job_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    const evidence = Array.isArray(input.evidence) ? input.evidence : sourceIds.map(sourceId => {
+      const source = this.db.prepare('SELECT excerpt FROM sources WHERE id=?').get(sourceId);
+      return { sourceId, ...(source?.excerpt?.includes(input.content ?? '') && String(input.content ?? '').length <= 2000 ? { quote: input.content } : {}) };
+    });
+    assert(evidence.length > 0 && evidence.length <= 8 && evidence.every(item => item?.sourceId && sourceIds.includes(item.sourceId)), 'INVALID_SOURCE', 'Proposal evidence is invalid.');
+    const safeEvidence = evidence.map(item => {
+      const source = this.db.prepare('SELECT excerpt,role FROM sources WHERE id=?').get(item.sourceId);
+      const quote = text(item.quote ?? '', 'evidence quote', 2000, true);
+      assert(!quote || source.excerpt.includes(quote), 'INVALID_QUOTE', 'Proposal evidence quote is not contained in its source.');
+      return { sourceId: item.sourceId, ...(quote ? { quote, quoteHash: item.quoteHash ?? contentHash(quote) } : {}), role: item.role ?? source.role ?? null };
+    });
+    this.db.prepare('INSERT INTO proposals(id,project_id,scope,operation,target_id,expected_revision,content,conditions,kind,reason,source_ids,evidence_json,status,created_at,job_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(proposalId, scope.projectId, scope.scope, matching ? operation : 'CONFLICT', target?.id ?? null, expectedRevision,
         content, conditions, enumValue(input.kind ?? target?.kind ?? 'fact', KINDS, 'kind'), text(input.reason ?? 'Evidence reconciliation', 'reason', 2000),
-        json(sourceIds), 'pending', this.now(), jobId ?? null);
+        json(sourceIds), json(safeEvidence), 'pending', this.now(), jobId ?? null);
     if (!forcePending && operation === 'NOOP' && matching && target.status !== 'forgotten' && contentHash(target.content, target.conditions) === contentHash(content, conditions)) {
       this._link(target.id, sourceIds); this.db.prepare("UPDATE proposals SET status='accepted' WHERE id=?").run(proposalId);
     } else if (auto) this._accept(proposalId);
@@ -463,6 +536,10 @@ export class MemoryStore {
         for (const item of group.operations) {
           assert(item.scope === 'global' || item.projectId === group.projectId, 'SCOPE_VIOLATION', 'Generated memory belongs to another project.');
           assert(item.sourceIds.every(sourceId => allowed.has(sourceId)), 'INVALID_SOURCE', 'Generated memory cites an unknown source.');
+          if (current.kind === 'summarize') {
+            assert(item.sourceIds.every(sourceId => group.sources.find(source => source.id === sourceId)?.role === 'user'),
+              'UNSUPPORTED_CLAIM', 'Conversation summaries require direct human evidence; assistant text is context only.');
+          }
           // The model's confidence is not authority: auto-apply only literal human evidence, never files or assistant claims.
           const human = item.sourceIds.every(sourceId => group.sources.find(s => s.id === sourceId)?.role === 'user');
           const literal = item.sourceIds.some(sourceId => group.sources.find(s => s.id === sourceId)?.excerpt.includes(item.content))
@@ -557,27 +634,28 @@ export class MemoryStore {
       .run(memoryId, fingerprintOfText, fingerprint, vector.length, bytes);
     return { stored: true };
   }
-  recall({ projectId = null, query, vector = null, fingerprint = null, limit = 8 }) {
-    integer(limit, 'limit', 1, 20);
+  recall({ projectId = null, query, vector = null, fingerprint = null, limit = 8, asOf = this.now() }) {
+    integer(limit, 'limit', 1, 20); this._time(asOf, this.now(), 'asOf', false);
     const words = tokens(text(query, 'query', 16000), 48), ranks = new Map();
-    const add = (row, score, source) => {
-      const prev = ranks.get(row.id) ?? { row, score: 0, keyword: false, cosine: 0 };
+    const valid = "m.status='active' AND (m.valid_from IS NULL OR m.valid_from<=?) AND (m.valid_to IS NULL OR m.valid_to>?) AND (m.conflict_group IS NULL OR NOT EXISTS (SELECT 1 FROM memories c WHERE c.conflict_group=m.conflict_group AND c.status='active' AND c.id<>m.id AND (c.updated_at>m.updated_at OR (c.updated_at=m.updated_at AND c.id>m.id))))";
+    const add = (row, score, source, rank = null) => {
+      const prev = ranks.get(row.id) ?? { row, score: 0, keyword: false, cosine: 0, keywordRank: null, vectorRank: null };
       prev.score += score;
-      if (source === 'keyword') prev.keyword = true; else prev.cosine = Math.max(prev.cosine, source);
+      if (source === 'keyword') { prev.keyword = true; prev.keywordRank = rank; } else { prev.cosine = Math.max(prev.cosine, source); prev.vectorRank = rank; }
       ranks.set(row.id, prev);
     };
     if (words.length) {
       const match = words.map(word => `"${word.replaceAll('"', '""')}"`).join(' OR ');
       const rows = this.db.prepare(`SELECT m.*,bm25(memories_fts) AS rank FROM memories_fts JOIN memories m ON m.id=memories_fts.memory_id
-        WHERE memories_fts MATCH ? AND m.status='active' AND (m.scope='global' OR m.project_id=?) ORDER BY rank LIMIT 60`).all(match, projectId);
-      rows.forEach((row, i) => add(row, 1 / (60 + i + 1), 'keyword'));
+        WHERE memories_fts MATCH ? AND ${valid} AND (m.scope='global' OR m.project_id=?) ORDER BY rank LIMIT 80`).all(match, asOf, asOf, projectId);
+      rows.forEach((row, i) => add(row, 1 / (60 + i + 1), 'keyword', i + 1));
     }
     let mode = 'keyword';
     if (Array.isArray(vector) && vector.length === 384 && vector.every(Number.isFinite) && fingerprint) {
       const norm = Math.sqrt(vector.reduce((sum, v) => sum + v * v, 0));
       const scored = [];
       if (norm > 0) for (const row of this.db.prepare(`SELECT m.*,e.vector FROM embeddings e JOIN memories m ON m.id=e.memory_id
-        WHERE e.fingerprint=? AND e.dimensions=384 AND e.content_hash=m.content_hash AND m.status='active' AND (m.scope='global' OR m.project_id=?)`).iterate(fingerprint, projectId)) {
+        WHERE e.fingerprint=? AND e.dimensions=384 AND e.content_hash=m.content_hash AND ${valid} AND (m.scope='global' OR m.project_id=?)`).iterate(fingerprint, asOf, asOf, projectId)) {
         const bytes = row.vector;
         if (bytes.byteLength !== 384 * 4) continue;
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -586,11 +664,14 @@ export class MemoryStore {
         const cosine = squared > 0 ? dot / (norm * Math.sqrt(squared)) : 0;
         if (cosine >= 0.8) scored.push({ row, cosine });
       }
-      scored.sort((a, b) => b.cosine - a.cosine).slice(0, 60).forEach((entry, i) => add(entry.row, 1 / (60 + i + 1), entry.cosine));
+      scored.sort((a, b) => b.cosine - a.cosine || String(a.row.id).localeCompare(String(b.row.id))).slice(0, 80).forEach((entry, i) => add(entry.row, 1 / (60 + i + 1), entry.cosine, i + 1));
       mode = 'hybrid';
     }
-    const ranked = [...ranks.values()].sort((a, b) => b.score - a.score || b.row.updated_at - a.row.updated_at).slice(0, limit);
-    return { items: ranked.map(entry => memory(this.db.prepare(`${memorySelect} WHERE m.id=?`).get(entry.row.id))), mode };
+    const ranked = [...ranks.values()].sort((a, b) => b.score - a.score || b.row.updated_at - a.row.updated_at || String(a.row.id).localeCompare(String(b.row.id))).slice(0, limit);
+    return { items: ranked.map(entry => ({ ...memory(this.db.prepare(`${memorySelect} WHERE m.id=?`).get(entry.row.id)),
+      recallScore: Number(entry.score.toFixed(6)), matchType: entry.keyword && entry.cosine ? 'hybrid' : entry.keyword ? 'keyword' : 'semantic',
+      keywordRank: entry.keywordRank, cosine: entry.cosine || null, vectorRank: entry.vectorRank,
+      rationale: entry.keyword && entry.cosine ? 'keyword+semantic match' : entry.keyword ? 'keyword match' : 'semantic match' })), mode };
   }
 }
 

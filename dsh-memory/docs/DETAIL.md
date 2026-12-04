@@ -2,7 +2,7 @@
 
 ## What it does
 
-Memory adds a native sidebar panel for global and project-scoped reusable knowledge. Each item keeps its scope, conditions, revision history, evidence sources, creation/update times, and usage records. Search is scope-filtered before keyword or local-vector ranking.
+Memory adds a native sidebar panel for global and project-scoped reusable knowledge. Each item keeps its scope, conditions, revision history, evidence sources, lifecycle timestamps, confidence/provenance signals, and usage records. Search is scope-filtered and validity-filtered before keyword or local-vector ranking, and diagnostic results expose a compact match score/type and rationale.
 
 When a session has been inactive for the configured period (30 minutes by default), the plugin can queue an incremental reconciliation job. The job reads genuine human-backed activity plus bounded assistant context, but every conversation memory must cite only direct human evidence and exact quotes. Reconciliation writes proposals atomically; all generated changes, conflicts, global facts, and ambiguous additions remain pending until approved. No generated memory is silently applied.
 

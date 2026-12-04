@@ -35,6 +35,18 @@ test('manual memories are locked; content versions preserve creation time; evide
   assert.equal(a.id, corrected.projectId);
 });
 
+test('lifecycle fields validate and recall respects validity windows with diagnostics', t => {
+  const { db, a, now } = fixture(t);
+  const future = db.createMemory({ scope: 'project', projectId: a.id, content: 'Deploy after the migration.', validFrom: 2000000, validTo: 3000000, confidence: 0.9, directness: 1, sourceQuality: 0.8 });
+  const detail = db.get({ id: future.id });
+  assert.equal(detail.validFrom, 2000000); assert.equal(detail.validTo, 3000000); assert.equal(detail.confidence, 0.9); assert.equal(detail.directness, 1);
+  assert.equal(db.recall({ projectId: a.id, query: 'migration', asOf: now() }).items.length, 0);
+  const found = db.recall({ projectId: a.id, query: 'migration', asOf: 2500000 });
+  assert.equal(found.items[0].id, future.id); assert.equal(found.items[0].matchType, 'keyword'); assert.equal(found.items[0].rationale, 'keyword match'); assert.ok(found.items[0].recallScore > 0);
+  assert.equal(db.recall({ projectId: a.id, query: 'migration', asOf: 3000000 }).items.length, 0);
+  assert.throws(() => db.updateMemory({ id: future.id, expectedRevision: future.revision, validFrom: 4000000, validTo: 3000000 }), { code: 'INVALID_INPUT' });
+});
+
 test('scope filter precedes keyword and semantic ranking; inactive vectors never leak', t => {
   const { db, a, b, make } = fixture(t);
   const own = make('Use pnpm package manager.'); const other = make('Use pnpm package manager.', b.id); const global = make('Use pnpm where requested.', null);
@@ -107,6 +119,17 @@ test('proposal and memory evidence expose role and project provenance', t => {
   const detail = db.get({ id: db.list({ projectId: a.id }).items[0].id });
   assert.equal(detail.sources[0].projectId, a.id);
   assert.equal(detail.sources[0].role, 'user');
+});
+
+test('conversation commit rejects assistant evidence before staging', t => {
+  const { db, a, source, operation, now } = fixture(t);
+  db.trackSession({ id: 'summary-session', projectId: a.id, baseline: -1, activitySeq: 2, lastActivityAt: now(), running: false });
+  const job = db.queueJob({ kind: 'summarize', projectId: a.id, sessionId: 'summary-session', payload: { from: -1, to: 2 } }); db.startJob(job);
+  const assistant = { ...source('assistant'), role: 'assistant' };
+  assert.throws(() => db.commitBatch({ jobId: job.id, groups: [{ projectId: a.id, sources: [assistant], operations: [operation({ sourceIds: ['assistant'] })] }],
+    cursor: { sessionId: 'summary-session', from: -1, to: 2 } }), { code: 'UNSUPPORTED_CLAIM' });
+  assert.equal(db.job(job).status, 'running');
+  assert.equal(db.proposals({ status: 'all' }).items.length, 0);
 });
 
 test('cross-project evidence and targets fail closed', t => {

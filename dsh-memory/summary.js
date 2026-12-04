@@ -228,6 +228,8 @@ export function validateSummary(output, { sources, candidates, projectId, initia
     const ambiguousAddition = operation === 'ADD' && candidates.some(item => item.scope === scope && item.projectId === (scope === 'project' ? projectId : null) && item.kind === kind && item.status !== 'forgotten');
     return { operation, scope, projectId: scope === 'project' ? projectId : null, targetId: target?.id ?? null,
       expectedRevision: target?.revision ?? null, content, conditions, kind, reason: redact(text(raw.reason ?? 'Source reconciliation', 'reason', limits.reason)),
-      confidence: raw.confidence, sourceIds: [...new Set(evidence.map(item => item.source.id))], direct: literal && !ambiguousAddition };
+      confidence: raw.confidence, sourceIds: [...new Set(evidence.map(item => item.source.id))],
+      evidence: evidence.map(({ source, quote }) => ({ sourceId: source.id, quote, quoteHash: contentHash(quote), role: source.role ?? null })),
+      direct: literal && !ambiguousAddition };
   });
 }
