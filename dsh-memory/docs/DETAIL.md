@@ -12,4 +12,4 @@ Project initialization is explicit: bind a project, select files from a fixed sa
 
 SQLite, sources, usage records, and local embeddings are stored under the active DSH profile. Secret-like text is rejected or redacted. The pinned `Xenova/multilingual-e5-small` model is local and can be downloaded with user authorization. Summary generation uses the selected DSH model, so its source excerpts may be sent to that provider; the UI asks for confirmation before generation or policy changes.
 
-For the exact current limits and wire contract, see `CONTRACT.md` in the development package. If local embeddings are unavailable, the panel reports fallback keyword retrieval rather than claiming semantic readiness.
+For the exact current limits and wire contract, see `CONTRACT.md` in the development package. The Settings tab provides a UI-confirmed clear-all action that runs inside the storage worker; it preserves the embedding model cache and never removes database files or stops DSH. If local embeddings are unavailable, the panel reports fallback keyword retrieval rather than claiming semantic readiness.

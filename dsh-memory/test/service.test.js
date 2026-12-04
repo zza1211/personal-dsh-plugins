@@ -17,6 +17,7 @@ class FakeStorage {
     if (method === 'nextJob') return this.calls.filter(call => call.method === 'nextJob').length === 1 ? this.job : null;
     if (method === 'startJob') { this.job = { ...this.job, status: 'running' }; return this.job; }
     if (method === 'resetIndex' || method === 'finishJob') { this.job = { ...this.job, status: 'completed' }; return this.job; }
+    if (method === 'clearAll') return { cleared: true, counts: {}, stats: { active: 0, pending: 0, usage: 0 } };
     return null;
   }
   async close() {}
@@ -54,6 +55,17 @@ test('Host service starts with keyword fallback when embeddings are disabled', a
   assert.equal(bootstrap.status.embedding.state, 'disabled');
   assert.equal(bootstrap.settings.idleMinutes, 30);
   await assert.rejects(service.dispatch('unknown'), { code: 'UNKNOWN_ACTION' });
+  await service.close();
+});
+
+test('clearAll requires exact confirmation and is UI-only', async () => {
+  const storage = new FakeStorage();
+  const service = new MemoryService({ storage, dataDir: 'D:\\memory-test', settings: { embeddingEnabled: false } });
+  await service.ready;
+  await assert.rejects(service.dispatch('clearAll', { confirm: 'wrong' }, { kind: 'ui' }), { code: 'CONFIRMATION_REQUIRED' });
+  await assert.rejects(service.dispatch('clearAll', { confirm: 'CLEAR_ALL_MEMORY_DATA' }, { kind: 'agent', agent: 'agent-1' }), { code: 'UI_ONLY' });
+  const result = await service.dispatch('clearAll', { confirm: 'CLEAR_ALL_MEMORY_DATA' }, { kind: 'ui' });
+  assert.equal(result.cleared, true); assert.equal(storage.calls.at(-1).method, 'clearAll');
   await service.close();
 });
 

@@ -334,6 +334,15 @@ var en = {
   "settings.projectDisclosure": "If global automatic summarization is also enabled, this project\u2019s future eligible idle-session content may be sent to the configured DSH model and incur charges.",
   "settings.permissions": "Approval and authority",
   "settings.permissionsHelp": "Approvals, restoration, project binding and policy settings are user-only operations. This page does not grant those permissions to an agent.",
+  "reset.title": "Clear local memory data",
+  "reset.help": "Permanently clears memories, proposals, jobs, sessions, projects, sources, and indexes. The local embedding model cache is kept.",
+  "reset.button": "Clear all memory data",
+  "reset.confirmTitle": "Clear all local memory data?",
+  "reset.confirmText": "This cannot be undone. Type the confirmation token below; no DSH process or database file will be stopped or deleted.",
+  "reset.tokenLabel": "Type CLEAR_ALL_MEMORY_DATA to confirm",
+  "reset.confirm": "Clear data",
+  "reset.running": "Clearing memory data\u2026",
+  "reset.completed": "All local memory data was cleared. The embedding model cache was preserved.",
   "settings.validation": "Enter valid positive integers. Idle delays must be between 1 and 10,080 minutes.",
   "index.title": "Local index and diagnostics",
   "index.state": "Embedding state",
@@ -647,6 +656,15 @@ var zh = {
   "settings.projectDisclosure": "\u5982\u679C\u5168\u5C40\u81EA\u52A8\u603B\u7ED3\u4E5F\u5DF2\u542F\u7528\uFF0C\u6B64\u9879\u76EE\u672A\u6765\u7B26\u5408\u6761\u4EF6\u7684\u7A7A\u95F2\u4F1A\u8BDD\u5185\u5BB9\u53EF\u80FD\u88AB\u53D1\u9001\u7ED9\u914D\u7F6E\u7684 DSH \u6A21\u578B\uFF0C\u5E76\u4EA7\u751F\u8D39\u7528\u3002",
   "settings.permissions": "\u5BA1\u6279\u4E0E\u6743\u9650",
   "settings.permissionsHelp": "\u6279\u51C6\u5EFA\u8BAE\u3001\u6062\u590D\u8BB0\u5FC6\u3001\u7ED1\u5B9A\u9879\u76EE\u548C\u4FEE\u6539\u7B56\u7565\u5747\u4E3A\u7528\u6237\u4E13\u5C5E\u64CD\u4F5C\u3002\u672C\u9875\u9762\u4E0D\u4F1A\u5411 Agent \u6388\u4E88\u8FD9\u4E9B\u6743\u9650\u3002",
+  "reset.title": "\u6E05\u7A7A\u672C\u5730\u8BB0\u5FC6\u6570\u636E",
+  "reset.help": "\u6C38\u4E45\u6E05\u7A7A\u8BB0\u5FC6\u3001\u5F85\u5BA1\u6838\u5EFA\u8BAE\u3001\u4EFB\u52A1\u3001\u4F1A\u8BDD\u3001\u9879\u76EE\u3001\u6765\u6E90\u548C\u7D22\u5F15\uFF1B\u4FDD\u7559\u672C\u5730\u5D4C\u5165\u6A21\u578B\u7F13\u5B58\u3002",
+  "reset.button": "\u6E05\u7A7A\u5168\u90E8\u8BB0\u5FC6\u6570\u636E",
+  "reset.confirmTitle": "\u6E05\u7A7A\u5168\u90E8\u672C\u5730\u8BB0\u5FC6\u6570\u636E\uFF1F",
+  "reset.confirmText": "\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002\u8BF7\u8F93\u5165\u4E0B\u65B9\u786E\u8BA4\u4EE4\u724C\uFF1B\u4E0D\u4F1A\u505C\u6B62 DSH \u8FDB\u7A0B\uFF0C\u4E5F\u4E0D\u4F1A\u5220\u9664\u6570\u636E\u5E93\u6587\u4EF6\u3002",
+  "reset.tokenLabel": "\u8F93\u5165 CLEAR_ALL_MEMORY_DATA \u4EE5\u786E\u8BA4",
+  "reset.confirm": "\u786E\u8BA4\u6E05\u7A7A",
+  "reset.running": "\u6B63\u5728\u6E05\u7A7A\u8BB0\u5FC6\u6570\u636E\u2026",
+  "reset.completed": "\u672C\u5730\u8BB0\u5FC6\u6570\u636E\u5DF2\u6E05\u7A7A\uFF0C\u5D4C\u5165\u6A21\u578B\u7F13\u5B58\u5DF2\u4FDD\u7559\u3002",
   "settings.validation": "\u8BF7\u8F93\u5165\u6709\u6548\u7684\u6B63\u6574\u6570\uFF1B\u7A7A\u95F2\u7B49\u5F85\u5FC5\u987B\u5728 1\u201310,080 \u5206\u949F\u4E4B\u95F4\u3002",
   "index.title": "\u672C\u5730\u7D22\u5F15\u4E0E\u8BCA\u65AD",
   "index.state": "\u5D4C\u5165\u72B6\u6001",
@@ -1549,7 +1567,32 @@ function CheckSetting({ label, help, checked, onChange, disabled }) {
 }
 function Settings({ selectedProjectId, onProject }) {
   const { t, settings, models, projects } = useUI();
-  return /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-stack dm-settings" }, /* @__PURE__ */ import_react.default.createElement(SettingsForm, { initial: settings, models }), /* @__PURE__ */ import_react.default.createElement("section", { className: "dm-section dm-stack" }, /* @__PURE__ */ import_react.default.createElement("h2", null, t("settings.project")), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("settings.projectHelp")), /* @__PURE__ */ import_react.default.createElement(ProjectSelect, { value: selectedProjectId, onChange: onProject }), projects.find((project) => project.id === selectedProjectId) && /* @__PURE__ */ import_react.default.createElement(ProjectSettings, { key: selectedProjectId, project: projects.find((project) => project.id === selectedProjectId) })), /* @__PURE__ */ import_react.default.createElement(IndexDiagnostics, { key: selectedProjectId || "global", projectId: selectedProjectId }), /* @__PURE__ */ import_react.default.createElement("section", { className: "dm-section dm-stack dm-gap-sm" }, /* @__PURE__ */ import_react.default.createElement("h2", null, t("settings.permissions")), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("settings.permissionsHelp"))));
+  return /* @__PURE__ */ import_react.default.createElement("div", { className: "dm-stack dm-settings" }, /* @__PURE__ */ import_react.default.createElement(SettingsForm, { initial: settings, models }), /* @__PURE__ */ import_react.default.createElement("section", { className: "dm-section dm-stack" }, /* @__PURE__ */ import_react.default.createElement("h2", null, t("settings.project")), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("settings.projectHelp")), /* @__PURE__ */ import_react.default.createElement(ProjectSelect, { value: selectedProjectId, onChange: onProject }), projects.find((project) => project.id === selectedProjectId) && /* @__PURE__ */ import_react.default.createElement(ProjectSettings, { key: selectedProjectId, project: projects.find((project) => project.id === selectedProjectId) })), /* @__PURE__ */ import_react.default.createElement(IndexDiagnostics, { key: selectedProjectId || "global", projectId: selectedProjectId }), /* @__PURE__ */ import_react.default.createElement(DataReset, null), /* @__PURE__ */ import_react.default.createElement("section", { className: "dm-section dm-stack dm-gap-sm" }, /* @__PURE__ */ import_react.default.createElement("h2", null, t("settings.permissions")), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("settings.permissionsHelp"))));
+}
+function DataReset() {
+  const { t, changed } = useUI();
+  const [confirm, setConfirm] = import_react.default.useState(false);
+  const [token, setToken] = import_react.default.useState("");
+  const op = useOperation();
+  const clear = () => op.run((signal) => rpc("clearAll", { confirm: token }, signal), {
+    pending: "reset.running",
+    success: "reset.completed",
+    done: () => {
+      setConfirm(false);
+      setToken("");
+      changed("reset.completed");
+    }
+  });
+  const cancel = () => {
+    setConfirm(false);
+    setToken("");
+    op.clear();
+  };
+  return /* @__PURE__ */ import_react.default.createElement("section", { className: "dm-section dm-stack dm-gap-sm" }, /* @__PURE__ */ import_react.default.createElement("h2", null, t("reset.title")), /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-muted" }, t("reset.help")), !confirm && /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "dm-button dm-danger", disabled: op.busy, onClick: () => {
+    op.clear();
+    setToken("");
+    setConfirm(true);
+  } }, t("reset.button")), confirm && /* @__PURE__ */ import_react.default.createElement(ConfirmSection, { title: "reset.confirmTitle", confirmLabel: "reset.confirm", danger: true, busy: op.busy, disabled: token !== "CLEAR_ALL_MEMORY_DATA", onConfirm: clear, onCancel: cancel }, /* @__PURE__ */ import_react.default.createElement("p", { className: "dm-warning" }, t("reset.confirmText")), /* @__PURE__ */ import_react.default.createElement("label", { className: "dm-field" }, /* @__PURE__ */ import_react.default.createElement("span", null, t("reset.tokenLabel")), /* @__PURE__ */ import_react.default.createElement("input", { value: token, onChange: (event) => setToken(event.target.value), autoComplete: "off", spellCheck: "false" }))), /* @__PURE__ */ import_react.default.createElement(Feedback, { state: op.state }));
 }
 function SettingsForm({ initial, models }) {
   const { t, changed } = useUI();

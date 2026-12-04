@@ -1030,8 +1030,28 @@ function Settings({ selectedProjectId, onProject }) {
       {projects.find(project => project.id === selectedProjectId) && <ProjectSettings key={selectedProjectId} project={projects.find(project => project.id === selectedProjectId)} />}
     </section>
     <IndexDiagnostics key={selectedProjectId || 'global'} projectId={selectedProjectId} />
+    <DataReset />
     <section className="dm-section dm-stack dm-gap-sm"><h2>{t('settings.permissions')}</h2><p className="dm-muted">{t('settings.permissionsHelp')}</p></section>
   </div>;
+}
+
+function DataReset() {
+  const { t, changed } = useUI();
+  const [confirm, setConfirm] = React.useState(false);
+  const [token, setToken] = React.useState('');
+  const op = useOperation();
+  const clear = () => op.run(signal => rpc('clearAll', { confirm: token }, signal), {
+    pending: 'reset.running', success: 'reset.completed', done: () => { setConfirm(false); setToken(''); changed('reset.completed'); },
+  });
+  const cancel = () => { setConfirm(false); setToken(''); op.clear(); };
+  return <section className="dm-section dm-stack dm-gap-sm">
+    <h2>{t('reset.title')}</h2><p className="dm-muted">{t('reset.help')}</p>
+    {!confirm && <button type="button" className="dm-button dm-danger" disabled={op.busy} onClick={() => { op.clear(); setToken(''); setConfirm(true); }}>{t('reset.button')}</button>}
+    {confirm && <ConfirmSection title="reset.confirmTitle" confirmLabel="reset.confirm" danger busy={op.busy} disabled={token !== 'CLEAR_ALL_MEMORY_DATA'} onConfirm={clear} onCancel={cancel}>
+      <p className="dm-warning">{t('reset.confirmText')}</p><label className="dm-field"><span>{t('reset.tokenLabel')}</span><input value={token} onChange={event => setToken(event.target.value)} autoComplete="off" spellCheck="false" /></label>
+    </ConfirmSection>}
+    <Feedback state={op.state} />
+  </section>;
 }
 
 function SettingsForm({ initial, models }) {

@@ -40,6 +40,7 @@ Status {version,embedding:{state:'disabled'|'loading'|'ready'|'fallback'|'error'
 - settings {settings:Settings} -> Settings (UI-only, model route validated).
 - search {query,projectId?:string,limit?:number,asOf?:number} -> {items:(Memory & {recallScore:number,matchType:'hybrid'|'keyword'|'semantic',keywordRank:number|null,cosine:number|null,vectorRank:number|null,rationale:string})[],mode:'hybrid'|'keyword',warning?:string}; diagnostic search does not increment usage. Rationale is a compact diagnostic label, not injected into prompts.
 - reindex -> Job (rebuildable index, no model mixing).
+- clearAll {confirm:'CLEAR_ALL_MEMORY_DATA'} -> {cleared:true,counts,stats} (UI-only, irreversible; clears SQLite memory/proposals/jobs/projects/sources/indexes transactionally while preserving the local embedding model cache; never stops DSH or deletes database files).
 - export {projectId?:string,scope?:'all'|'global'|'project'} -> {fileName,markdown} bounded export for download; no arbitrary disk writes.
 
 ## UI scope

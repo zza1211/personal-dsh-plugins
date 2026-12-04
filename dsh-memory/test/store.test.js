@@ -35,6 +35,17 @@ test('manual memories are locked; content versions preserve creation time; evide
   assert.equal(a.id, corrected.projectId);
 });
 
+test('clearAll removes durable memory data transactionally but preserves schema metadata', t => {
+  const { db, a, make, source, operation } = fixture(t);
+  make('Clear me.'); db.stageProposal({ sources: [source()], proposal: operation() });
+  const job = db.queueJob({ kind: 'reindex', payload: {} });
+  assert.ok(db.info().stats.active > 0); assert.ok(db.jobs().items.length > 0);
+  const result = db.clearAll();
+  assert.equal(result.cleared, true); assert.ok(result.counts.memories >= 1); assert.ok(result.counts.proposals >= 1); assert.ok(result.counts.jobs >= 1);
+  assert.equal(db.info().stats.active, 0); assert.equal(db.info().stats.pending, 0); assert.equal(db.projects().items.length, 0); assert.equal(db.jobs().items.length, 0);
+  assert.equal(db.info().schemaVersion, 2); assert.equal(job.kind, 'reindex'); assert.equal(a.id.length > 0, true);
+});
+
 test('lifecycle fields validate and recall respects validity windows with diagnostics', t => {
   const { db, a, now } = fixture(t);
   const future = db.createMemory({ scope: 'project', projectId: a.id, content: 'Deploy after the migration.', validFrom: 2000000, validTo: 3000000, confidence: 0.9, directness: 1, sourceQuality: 0.8 });

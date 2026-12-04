@@ -12,9 +12,9 @@ import { EmbeddingClient, EMBEDDING_FINGERPRINT, EMBEDDING_SPEC } from './embedd
 let loopRequestMarker;
 const loopRequestMarkerReady = import('@deepseek-ai/dsh-llm').then(module => { loopRequestMarker = module.isAgentLoopRequest; }).catch(() => {});
 
-const UI_ONLY = new Set(['forget', 'restore', 'resolve', 'settings', 'projectUpdate', 'initialize', 'reindex', 'cancel', 'retry']);
+const UI_ONLY = new Set(['forget', 'restore', 'resolve', 'settings', 'projectUpdate', 'initialize', 'reindex', 'cancel', 'retry', 'clearAll']);
 const AGENT_PROJECT_ACTIONS = new Set(['list', 'get', 'create', 'update', 'proposals', 'search', 'sessions', 'jobs', 'job', 'export']);
-const ACTIONS = new Set(['bootstrap', 'list', 'get', 'create', 'update', 'forget', 'restore', 'projects', 'project', 'projectUpdate', 'proposals', 'resolve', 'sources', 'initialize', 'sessions', 'summarize', 'jobs', 'job', 'cancel', 'retry', 'settings', 'search', 'reindex', 'export']);
+const ACTIONS = new Set(['bootstrap', 'list', 'get', 'create', 'update', 'forget', 'restore', 'projects', 'project', 'projectUpdate', 'proposals', 'resolve', 'sources', 'initialize', 'sessions', 'summarize', 'jobs', 'job', 'cancel', 'retry', 'settings', 'search', 'reindex', 'clearAll', 'export']);
 
 function asProjectId(value) { return typeof value === 'string' && value.length <= 128 ? value : null; }
 function agentId(actor) { return actor?.agent?.id ?? actor?.id ?? null; }
@@ -38,6 +38,7 @@ export class MemoryService {
     this.pendingRecalls = new Map();
     this.runningJobs = new Set();
     this.jobControllers = new Map();
+    this.resetting = false;
     this.llmUsage = { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 };
     this.pumping = false;
     this.pumpingEmbeddings = false;
@@ -170,6 +171,7 @@ export class MemoryService {
       case 'settings': return this.setSettings(input.settings);
       case 'search': return this.search(input);
       case 'reindex': return this.enqueue({ kind: 'reindex' });
+      case 'clearAll': return this.clearAll(input);
       case 'export': return this.exportMemories(input);
       default: throw new MemoryError('UNKNOWN_ACTION', `Unknown memory action: ${action}.`);
     }
@@ -469,14 +471,14 @@ export class MemoryService {
   }
 
   async pumpJobs() {
-    if (this.pumping || this.closed) return; this.pumping = true;
+    if (this.pumping || this.closed || this.resetting) return; this.pumping = true;
     try {
-      while (!this.closed) {
-        const queued = await this.storage.call('nextJob'); if (!queued || this.runningJobs.size >= 1) break;
+      while (!this.closed && !this.resetting) {
+        const queued = await this.storage.call('nextJob'); if (!queued || this.runningJobs.size >= 1 || this.resetting) break;
         const job = await this.storage.call('startJob', { id: queued.id });
         const controller = new AbortController(); this.jobControllers.set(job.id, controller); this.runningJobs.add(job.id);
         try { await this.runJob(job, controller.signal); }
-        catch (error) { await this.storage.call('finishJob', { id: job.id, error: errorText(error), interrupted: controller.signal.aborted }); }
+        catch (error) { if (!this.resetting) await this.storage.call('finishJob', { id: job.id, error: errorText(error), interrupted: controller.signal.aborted }); }
         finally { this.jobControllers.delete(job.id); this.runningJobs.delete(job.id); }
       }
     } finally { this.pumping = false; }
@@ -578,8 +580,24 @@ export class MemoryService {
       onProgress: progress => jobId ? this.storage.call('progress', { id: jobId, phase: `summary ${progress.completed}/${progress.total}`, progress: progress.completed, total: progress.total }) : null });
   }
 
+  async clearAll(input = {}) {
+    if (input.confirm !== 'CLEAR_ALL_MEMORY_DATA') throw new MemoryError('CONFIRMATION_REQUIRED', 'Type CLEAR_ALL_MEMORY_DATA to clear all memory data.');
+    if (this.resetting) throw new MemoryError('RESET_BUSY', 'Memory data reset is already running.');
+    this.resetting = true;
+    try {
+      for (const controller of this.jobControllers.values()) controller.abort(new MemoryError('CANCELLED', 'Memory data reset requested.'));
+      const deadline = Date.now() + 30000;
+      while (this.runningJobs.size && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+      if (this.runningJobs.size) throw new MemoryError('RESET_BUSY', 'A memory job did not stop safely; no data was cleared.');
+      const result = await this.storage.call('clearAll');
+      this.observations.clear(); this.sessionProjects.clear(); this.agentRunning.clear(); this.sessionLocks.clear();
+      this.recallTurns.clear(); this.pendingRecalls.clear(); this.runningJobs.clear(); this.llmUsage = { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+      return result;
+    } finally { this.resetting = false; }
+  }
+
   async idleTick() {
-    if (this.closed || !this.settings.enabled) return;
+    if (this.closed || this.resetting || !this.settings.enabled) return;
     await this.ready;
     void this.pumpJobs();
     void this.indexPendingEmbeddings();

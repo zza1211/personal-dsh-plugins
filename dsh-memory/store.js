@@ -466,6 +466,18 @@ export class MemoryStore {
       for (const row of this.db.prepare("SELECT * FROM memories WHERE status='active'").all()) this._index(row);
     });
   }
+  clearAll() {
+    return this.tx(() => {
+      const counts = {};
+      for (const table of ['proposals','jobs','sessions','deliveries','usages','source_ignores','memory_sources','versions','embeddings','memories','sources','project_roots','projects']) {
+        counts[table] = Number(this.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n);
+      }
+      this.db.exec(`DELETE FROM deliveries; DELETE FROM usages; DELETE FROM source_ignores; DELETE FROM memory_sources;
+        DELETE FROM embeddings; DELETE FROM proposals; DELETE FROM jobs; DELETE FROM sessions; DELETE FROM versions;
+        DELETE FROM memories_fts; DELETE FROM memories; DELETE FROM sources; DELETE FROM project_roots; DELETE FROM projects;`);
+      return { cleared: true, counts, stats: this.info().stats };
+    });
+  }
   progress({ id: jobId, phase, progress = 0, total = 0 }) {
     this.db.prepare("UPDATE jobs SET phase=?,progress=?,total=?,updated_at=? WHERE id=? AND status='running'").run(text(phase, 'phase', 200), progress, total, this.now(), jobId);
   }
@@ -675,4 +687,4 @@ export class MemoryStore {
   }
 }
 
-export const STORE_METHODS = Object.freeze(['info','ensureProject','project','projects','projectUpdate','createMemory','updateMemory','forget','restore','get','list','candidates','ignoredSources','stageProposal','resolve','proposals','queueJob','job','jobs','nextJob','startJob','deferJob','resetIndex','progress','finishJob','cancel','bindJobProject','retry','recover','commitBatch','session','trackSession','setRunning','sessions','dueSessions','planDelivery','recordDelivery','pendingDeliveries','embeddingWork','putEmbedding','recall']);
+export const STORE_METHODS = Object.freeze(['info','ensureProject','project','projects','projectUpdate','createMemory','updateMemory','forget','restore','get','list','candidates','ignoredSources','stageProposal','resolve','proposals','queueJob','job','jobs','nextJob','startJob','deferJob','resetIndex','progress','finishJob','cancel','bindJobProject','retry','recover','commitBatch','session','trackSession','setRunning','sessions','dueSessions','planDelivery','recordDelivery','pendingDeliveries','embeddingWork','putEmbedding','clearAll','recall']);
