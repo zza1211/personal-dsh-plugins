@@ -1,0 +1,27 @@
+{
+  "name": "@local/dsh-recall",
+  "version": "0.1.1",
+  "description": "A private DSH workspace for free-form daily notes, durable memories, and scheduled reflection.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": ["index.js", "report.js", "store.js", "service.js", "tool.js", "http.js", "client.js", "cordis.patch.yml", "locale/*.json", "docs", "icon.svg", "README.md", "LICENSE"],
+  "engines": { "node": ">=24.0.0", "dsh": ">=0.2.2-rc.5 <0.3.0" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}
