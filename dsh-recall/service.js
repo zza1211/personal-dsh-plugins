@@ -13,6 +13,17 @@ function normalizeTime(value) {
   return /^\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/.test(text) ? text : /^\d{2}:\d{2}$/.test(text) ? `${text}:00` : '02:00:00';
 }
 
+function toolValue(action, value) {
+  if (Array.isArray(value)) {
+    if (action === 'note_list') return { notes: value };
+    if (action === 'memory_list') return { memories: value };
+    if (action === 'pending_questions') return { questions: value };
+    return { items: value };
+  }
+  if (typeof value === 'string') return { value };
+  return value && typeof value === 'object' ? value : { value };
+}
+
 export class RecallService {
   constructor({ ctx, config } = {}) {
     this.ctx = ctx;
@@ -81,23 +92,25 @@ export class RecallService {
   async dispatch(action, rawArgs = {}, actor = {}) {
     await this.ready;
     const args = asObject(rawArgs);
+    let value;
     switch (action) {
-      case 'note_list': return this.store.listNotes(args);
-      case 'note_create': return this.store.createNote(args);
-      case 'note_update': return this.store.updateNote(args);
-      case 'note_delete': return this.store.deleteNote(args);
-      case 'memory_list': return this.store.listMemories(args);
-      case 'save_memory': return this.store.saveMemory(args);
-      case 'save_review': return this.store.saveReview(args);
-      case 'pending_questions': return this.store.pendingQuestions(args);
-      case 'answer_question': return this.store.answerQuestion(args);
-      case 'context': return this.store.context(args);
-      case 'export_markdown': return this.store.exportMarkdown(args);
-      case 'review_now': return this.runScheduled(NIGHTLY_TITLE);
-      case 'questions_now': return this.runScheduled(MORNING_TITLE);
-      case 'status': return this.status();
+      case 'note_list': value = await this.store.listNotes(args); break;
+      case 'note_create': value = await this.store.createNote(args); break;
+      case 'note_update': value = await this.store.updateNote(args); break;
+      case 'note_delete': value = await this.store.deleteNote(args); break;
+      case 'memory_list': value = await this.store.listMemories(args); break;
+      case 'save_memory': value = await this.store.saveMemory(args); break;
+      case 'save_review': value = await this.store.saveReview(args); break;
+      case 'pending_questions': value = await this.store.pendingQuestions(args); break;
+      case 'answer_question': value = await this.store.answerQuestion(args); break;
+      case 'context': value = await this.store.context(args); break;
+      case 'export_markdown': value = await this.store.exportMarkdown(args); break;
+      case 'review_now': value = await this.runScheduled(NIGHTLY_TITLE); break;
+      case 'questions_now': value = await this.runScheduled(MORNING_TITLE); break;
+      case 'status': value = await this.status(); break;
       default: throw Object.assign(new Error(`Unknown recall action: ${action}`), { code: 'RECALL_ACTION_UNKNOWN' });
     }
+    return actor?.kind === 'agent' ? toolValue(action, value) : value;
   }
 
   async runScheduled(title) {
