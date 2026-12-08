@@ -55,7 +55,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-recall-task-head', key: 'head' }, [h('h3', { className: 'dsh-recall-task-title', key: 'title' }, task.title), h('span', { className: `dsh-recall-pill${task.status === 'active' ? ' dsh-recall-pill--active' : ''}`, key: 'status' }, task.status === 'active' ? t('taskStatusActive') : t('taskStatusCompleted'))]),
           h('p', { className: 'dsh-recall-task-description', key: 'description' }, task.description || t('noProgress')),
           h('div', { className: 'dsh-recall-task-progress', key: 'progress' }, [h('div', { className: 'dsh-recall-task-progress-label', key: 'label' }, [h('span', null, t('latestProgress')), h('span', null, t('progressCount', { count: progress.length }))]), latest ? h('div', { className: 'dsh-recall-progress-line', key: latest.id }, [h('span', { className: 'dsh-recall-progress-date', key: 'date' }, latest.date), h('span', { className: 'dsh-recall-progress-latest', key: 'text' }, latest.text)]) : h('span', { className: 'dsh-recall-task-meta', key: 'none' }, t('noProgress'))]),
-          h('div', { className: 'dsh-recall-task-footer', key: 'footer' }, [h('span', { className: 'dsh-recall-task-meta', key: 'hint' }, t('openTask')), actionBox(complete)]),
+          h('div', { className: 'dsh-recall-task-footer', key: 'footer' }, actionBox(complete)),
         ]);
       }));
     }
