@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-recall",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A private DSH workspace for free-form daily notes, structured task progress, and scheduled reflection.",
   "private": true,
   "type": "module",
