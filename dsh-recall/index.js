@@ -5,7 +5,7 @@ import { registerRecallTool } from './tool.js';
 export const name = '@local/dsh-recall';
 export const inject = ['connection', 'tools', 'schedule', 'sessions', 'profileContext'];
 
-const DEFAULT_CONFIG = { enabled: true, nightlyTime: '02:00', morningTime: '08:45', timeZone: '', dataDir: '' };
+const DEFAULT_CONFIG = { enabled: true, nightlyTime: '02:00', morningTime: '08:45', questionsEnabled: false, timeZone: '', dataDir: '' };
 
 export function apply(ctx, config = {}) {
   const service = new RecallService({ ctx, config: { ...DEFAULT_CONFIG, ...config } });

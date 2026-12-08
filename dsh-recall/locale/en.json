@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Recall",
-    "description": "A private sidebar workspace for free-form daily notes, durable AI memories, scheduled overnight review, morning clarification questions, and DSH-assisted reports.",
+    "description": "A private sidebar workspace for free-form daily notes, structured task progress, scheduled overnight review, and DSH-assisted reports.",
     "detail": "docs/DETAIL.md"
   }
 }
